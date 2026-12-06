@@ -30,6 +30,8 @@ namespace dnpsoup {
 
       virtual SequenceType type() const override;
       virtual std::vector<Name> getNames() const override;
+      bool usesRandomPhase0() const { return use_random_phase0_; }
+      std::uint_fast64_t phase0Seed() const { return seed_; }
       virtual void resetIndex(
         std::map<Name, std::unique_ptr<SubSequenceInterface>> *sections) override;
     private:
@@ -37,8 +39,8 @@ namespace dnpsoup {
       std::vector<Name> names_;
       std::uint64_t names_idx_;  ///< current index in names_
 
-      bool use_random_phase0_;
-      std::uint_fast64_t seed_;    
+      bool use_random_phase0_ = false;
+      std::uint_fast64_t seed_ = 0u;
       double phase0_;
       
       std::uniform_real_distribution<> dist_;

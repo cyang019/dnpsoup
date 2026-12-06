@@ -8,6 +8,7 @@
 #include <iomanip>
 #include <filesystem>
 #include <ctime>
+#include <sstream>
 
 using namespace std;
 
@@ -15,14 +16,14 @@ std::string timestamp()
 {
   auto current_time = chrono::system_clock::now();
   char buffer[80];
-  auto transformed = current_time.time_since_epoch().count() / 1000000;
-  auto millis = transformed % 1000;
+  auto millis = chrono::duration_cast<chrono::milliseconds>(current_time.time_since_epoch()).count() % 1000;
   std::time_t tt;
   tt = chrono::system_clock::to_time_t(current_time);
   auto timeinfo = localtime(&tt);
   strftime(buffer, 80, "%F-%H-%M-%S", timeinfo);
-  sprintf(buffer, "%s-%03d", buffer, (int)millis);
-  return std::string(buffer);
+  std::ostringstream formatted;
+  formatted << buffer << '-' << setfill('0') << setw(3) << millis;
+  return formatted.str();
 }
 
 bool fileExists(const string &filename)
@@ -84,33 +85,18 @@ int main(int argc, char **argv)
         return 1;
       }
       
-      auto argv_2_str = std::string(argv[2]);
-      auto output_filepath = std::filesystem::path(argv_2_str);
-      auto output_dir = output_filepath.remove_filename();
-      auto output_filename = output_filepath.filename().string();
-      if (argv_2_str.size() > 0 && output_filename.size() == 0) {
-        output_filename = argv_2_str;
-        output_filepath = std::filesystem::path("./" + output_filename);
+      auto output_filepath = std::filesystem::path(argv[2]);
+      if(std::filesystem::is_directory(output_filepath) || !output_filepath.has_filename()) {
+        output_filepath /= "dnpsoup-" + timestamp() + ".result";
       }
-      if(std::filesystem::is_directory(output_filepath) || output_filename.size() == 0) {
-        // generates a default filename if non provided
-        output_dir = output_filepath;
-        output_filename = "dnpsoup-" + timestamp() + ".result";
-        output_filepath = output_dir / std::filesystem::path(output_filename);
-      }
+      const auto output_dir = output_filepath.parent_path();
       if(!output_dir.empty() && !std::filesystem::exists(output_dir)) {
-        // creates a directory if non existed
-        std::filesystem::create_directory(output_dir);
+        std::filesystem::create_directories(output_dir);
         cout << "create directory: " << output_dir << endl;
       }
       auto start_time = chrono::high_resolution_clock::now();
-      // test to see if can correctly write to a file
-      {
-        std::ofstream result_stream(output_filepath.string().c_str());
-        result_stream.close();
-        cout << "result filename: " << output_filepath << endl;
-      }
-	  	dnpsoup_exec0(argv[1], output_filepath.string().c_str());
+      dnpsoup_exec0(argv[1], output_filepath.string());
+      cout << "result filename: " << output_filepath << endl;
       auto end_time = chrono::high_resolution_clock::now();
       auto millis = chrono::duration_cast<chrono::milliseconds>(end_time - start_time);
 	    cout << "Total time: " 

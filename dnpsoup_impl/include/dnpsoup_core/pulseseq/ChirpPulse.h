@@ -27,6 +27,8 @@ namespace dnpsoup {
           ) override;
       virtual SequenceType type() const override;
       virtual std::vector<Name> getNames() const override;
+      SpinType spinType() const { return spin_t_; }
+      double span() const { return f0_ * -2.0; }
       virtual void resetIndex(
           std::map<Name, std::unique_ptr<SubSequenceInterface>> *m_sections) override;
     private:

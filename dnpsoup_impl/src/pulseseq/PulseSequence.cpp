@@ -12,6 +12,7 @@
 #include <iostream>
 #include <limits>
 #include <cstdint>
+#include <set>
 #include "json.hpp"
 
 using namespace std;
@@ -51,15 +52,9 @@ namespace pulseseq{
 
   PulseSequence& PulseSequence::operator=(const PulseSequence &seq)
   {
-    name = seq.name;
-    m_components = seq.m_components;
-    m_sections_in_order = seq.m_sections_in_order;
-    m_inc = seq.m_inc;
-    m_idx = 0u;
-    for(const auto &[name, uptr_seq] : seq.m_sections){
-      m_sections[name] = uptr_seq->copy();
+    if(this != &seq){
+      *this = PulseSequence(seq);
     }
-
     return *this;
   }
 
@@ -74,6 +69,7 @@ namespace pulseseq{
   PulseSequence& PulseSequence::set(const Name &n, const Component &c)
   {
     m_components[n] = c;
+    m_references_validated = false;
     return *this;
   }
 
@@ -81,8 +77,12 @@ namespace pulseseq{
       const Name &n, 
       unique_ptr<SubSequenceInterface> uptr_seq)
   {
+    if(!uptr_seq){
+      throw PulseSequenceError("Section [" + n + "] is missing its definition.");
+    }
     m_sections[n] = std::move(uptr_seq);
     m_sections[n]->name = n;
+    m_references_validated = false;
     return *this;
   }
 
@@ -101,6 +101,7 @@ namespace pulseseq{
 
   PulseSequence& PulseSequence::resetIdx()
   {
+    validateReferences();
     m_idx = 0u;
     for(auto &[name, uptr_s] : m_sections){
       uptr_s->resetIndex(&m_sections);
@@ -122,11 +123,12 @@ namespace pulseseq{
 #ifndef NDEBUG
     for(const auto &name : seq_names){
       if(m_sections.find(name) == m_sections.end()){
-        throw ::dnpsoup::PulseSequenceError("sub sequence not defined yet.");
+        throw PulseSequenceError("Sequence references unknown section [" + name + "].");
       }
     }
 #endif
     m_sections_in_order = seq_names;
+    m_references_validated = false;
     return *this;
   }
 
@@ -135,25 +137,81 @@ namespace pulseseq{
     auto it = m_sections.find(seq_name);
     if(it != m_sections.end()){
       m_sections.erase(it);
+      m_references_validated = false;
     }
     m_idx = 0;
     return *this;
   }
 
+  void PulseSequence::validateReferences()
+  {
+    if(m_references_validated){
+      return;
+    }
+
+    for(const auto &name : m_sections_in_order){
+      if(m_sections.find(name) == m_sections.end()){
+        throw PulseSequenceError("Sequence references unknown section [" + name + "].");
+      }
+    }
+
+    std::set<Name> visiting;
+    std::set<Name> visited;
+    const auto visit = [&](const auto &visit, const Name &name, const SubSequenceInterface &section) -> void {
+      if(visited.count(name)){
+        return;
+      }
+      if(!visiting.insert(name).second){
+        throw PulseSequenceError("Cycle in pulse sequence at section [" + name + "].");
+      }
+
+      const auto type = section.type();
+      const auto members = section.getNames();
+      if(type == SequenceType::SectionType){
+        if(members.empty() && section.size() > 0){
+          throw PulseSequenceError("Section [" + name + "] has no members.");
+        }
+        for(const auto &member : members){
+          const auto child = m_sections.find(member);
+          if(child == m_sections.end()){
+            throw PulseSequenceError("Section [" + name + "] references unknown section [" + member + "].");
+          }
+          visit(visit, member, *child->second);
+        }
+      } else if(type == SequenceType::PulseType || type == SequenceType::ChirpType){
+        if(members.empty()){
+          throw PulseSequenceError("Section [" + name + "] is missing its EMR component.");
+        }
+        if(m_components.find(members.front()) == m_components.end()){
+          throw PulseSequenceError("Section [" + name + "] references unknown EMR component [" + members.front() + "].");
+        }
+      }
+
+      visiting.erase(name);
+      visited.insert(name);
+    };
+
+    for(const auto &[name, section] : m_sections){
+      visit(visit, name, *section);
+    }
+    m_references_validated = true;
+  }
+
   std::tuple<Component, std::uint64_t, std::uint64_t> PulseSequence::next()
   {
+    validateReferences();
     if (m_idx >= m_sections_in_order.size()){
       m_idx = m_sections_in_order.size();
       return std::make_tuple(Component(), 0, m_sections_in_order.size());
     }
 
     auto name = m_sections_in_order[m_idx];
-    auto [comp, comp_size, idx] = m_sections[name]->next(&m_components, &m_sections);
-    while(idx == m_sections[name]->size()){
+    auto [comp, comp_size, idx] = m_sections.at(name)->next(&m_components, &m_sections);
+    while(idx == m_sections.at(name)->size()){
       ++m_idx;
       if(m_idx == m_sections_in_order.size()) break;
       name = m_sections_in_order[m_idx];
-      std::tie(comp, comp_size, idx) = m_sections[name]->next(&m_components, &m_sections);
+      std::tie(comp, comp_size, idx) = m_sections.at(name)->next(&m_components, &m_sections);
     }
 
     return std::make_tuple(comp, comp_size, m_idx);
@@ -218,16 +276,18 @@ namespace pulseseq{
       throw PulseSequenceError(name + " not found in pulse sequence sections.");
     }
     m_sections[name]->setSize(sz);
+    m_references_validated = false;
   }
 
-  std::istream& operator>>(std::istream &is, PulseSequence &pseq)
+  std::istream& operator>>(std::istream &is, PulseSequence &destination)
   {
     json j;
     is >> j;
     if(j.empty()){
-      pseq = PulseSequence();
+      destination = PulseSequence();
       return is;
     }
+    PulseSequence pseq(destination.name, destination.m_inc);
     if(j.find("pulse_sequence") != j.end()){
       j = j["pulse_sequence"];
     }
@@ -254,8 +314,7 @@ namespace pulseseq{
           }
           freq = emr_js["frequency"].get<double>();
           phase = emr_js["phase"].get<double>();
-          if(emr_js.find("offset") != emr_js.end()){
-            
+          if(emr_js.find("offset") != emr_js.end() && !emr_js["offset"].is_null()){
             offset = emr_js["offset"].get<double>();
           }
           comp[emr_name] = EMRadiation(freq, phase, offset);
@@ -290,15 +349,13 @@ namespace pulseseq{
         unique_ptr<SubSequenceInterface> ptr_member;
         if(seq_type == SequenceType::PulseType){
           if(member_names.size() < 1){
-            throw PulseSequenceError("Pulse EMR component missing.");
-            continue;
+            throw PulseSequenceError("Section [" + name_str + "] is missing its EMR component.");
           }
           ptr_member = make_unique<Pulse>(sz, member_names[0]);
         }
         else if(seq_type == SequenceType::ChirpType){
           if(member_names.size() < 1){
-            throw PulseSequenceError("ChirpPulse EMR component missing.");
-            continue;
+            throw PulseSequenceError("Section [" + name_str + "] is missing its EMR component.");
           }
           if(section_info_js.find("span") == section_info_js.end()){
             throw PulseSequenceError("span not found in chirp section");
@@ -349,6 +406,8 @@ namespace pulseseq{
       pseq.m_sections_in_order.push_back(name.get<std::string>());
     }
 
+    pseq.validateReferences();
+    destination = std::move(pseq);
     return is;
   }
 
@@ -388,6 +447,16 @@ namespace pulseseq{
           {"names", names_js},
           {"params", params_js}
       };
+      auto &section_json = sections_js[section_pair.first];
+      if(const auto *chirp = dynamic_cast<const ChirpPulse *>(section_pair.second.get())){
+        section_json["span"] = chirp->span();
+        section_json["spin type"] = toString(chirp->spinType());
+      } else if(const auto *repeat = dynamic_cast<const Section *>(section_pair.second.get())){
+        section_json["phase0"] = {
+          {"reset", repeat->usesRandomPhase0()},
+          {"seed", repeat->phase0Seed()}
+        };
+      }
     }
     seq_json["sections"] = sections_js;
 

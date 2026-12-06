@@ -58,6 +58,59 @@ namespace {
       ASSERT_EQ(0u, p2.size());
     }
 
+    TEST(TestPulseSeq, ChirpAndPhaseResetRoundTrip){
+      std::ifstream fixture(std::string(EXAMPLE_DIR) + "/pulseseq/ise_sse.json");
+      auto input = dnpsoup::json::parse(fixture);
+      input["sections"]["loop"]["phase0"] = {{"reset", true}, {"seed", 17}};
+      input["components"]["emr1"]["e"]["offset"] = nullptr;
+
+      PulseSeq original;
+      std::istringstream(input.dump()) >> original;
+      std::stringstream encoded;
+      encoded << original;
+      const auto output = dnpsoup::json::parse(encoded.str());
+      EXPECT_EQ(input["sections"]["p1"], output["sections"]["p1"]);
+      EXPECT_EQ(input["sections"]["loop"], output["sections"]["loop"]);
+      EXPECT_EQ(0.0, output["components"]["emr1"]["e"]["offset"].get<double>());
+
+      PulseSeq reloaded;
+      encoded >> reloaded;
+      std::ostringstream savedAgain;
+      savedAgain << reloaded;
+      EXPECT_EQ(output, dnpsoup::json::parse(savedAgain.str()));
+    }
+
+    TEST(TestPulseSeq, InvalidReferencesAreRejectedBeforeTraversal){
+      const auto read = [](const char *json) {
+        PulseSeq seq;
+        std::istringstream(json) >> seq;
+      };
+      EXPECT_THROW(read(R"({"sequence":["missing"]})"), dnpsoup::PulseSequenceError);
+      EXPECT_THROW(read(R"({
+        "sequence":["loop"],
+        "sections":{"loop":{"type":"Section","size":2,"names":["missing"]}}
+      })"), dnpsoup::PulseSequenceError);
+      EXPECT_THROW(read(R"({
+        "sequence":["loop"],
+        "sections":{
+          "loop":{"type":"Section","size":2,"names":["nested"]},
+          "nested":{"type":"Section","size":2,"names":["loop"]}
+        }
+      })"), dnpsoup::PulseSequenceError);
+      EXPECT_THROW(read(R"({
+        "sequence":["pulse"],
+        "sections":{"pulse":{"type":"Pulse","size":1,"names":["missing_emr"]}}
+      })"), dnpsoup::PulseSequenceError);
+
+      PulseSeq seq;
+      std::istringstream(R"({
+        "sequence":["delay"],
+        "sections":{"delay":{"type":"Delay","size":1,"names":[]}}
+      })") >> seq;
+      seq.remove("delay");
+      EXPECT_THROW(seq.next(), dnpsoup::PulseSequenceError);
+    }
+
     TEST(TestPulseSeq, DelayOnly){
       dnpsoup::PulseSequence seq(1.0e-8);
       // [number] x increment duration

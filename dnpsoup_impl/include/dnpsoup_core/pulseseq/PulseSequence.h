@@ -68,11 +68,14 @@ namespace dnpsoup {
 
       Name name;
     private:
+      void validateReferences();
+
       std::map<Name, Component> m_components;
       std::map<Name, std::unique_ptr<SubSequenceInterface>> m_sections;
       std::vector<Name> m_sections_in_order;
       double m_inc;
       std::uint64_t m_idx;
+      bool m_references_validated = false;
     };
 
     std::istream& operator>>(std::istream &is, PulseSequence &);
