@@ -111,6 +111,45 @@ namespace {
       EXPECT_THROW(seq.next(), dnpsoup::PulseSequenceError);
     }
 
+    TEST(TestPulseSeq, RepeatedSectionReferencesAreNotCycles){
+      PulseSeq sequence;
+      std::istringstream(R"({
+        "sequence":["first","second","first"],
+        "sections":{
+          "first":{"type":"Section","size":2,"names":["delay"]},
+          "second":{"type":"Section","size":3,"names":["delay"]},
+          "delay":{"type":"Delay","size":10,"names":[]}
+        }
+      })") >> sequence;
+      ASSERT_EQ(3u, sequence.size());
+      EXPECT_NO_THROW(sequence.resetIdx());
+
+      const auto [component, steps, index] = sequence.next();
+      EXPECT_TRUE(component.empty());
+      EXPECT_EQ(10u, steps);
+      EXPECT_EQ(0u, index);
+    }
+
+    TEST(TestPulseSeq, InvalidReloadPreservesPreviousSequence){
+      PulseSeq sequence;
+      std::istringstream(R"({
+        "sequence":["delay"],
+        "sections":{"delay":{"type":"Delay","size":7,"names":[]}}
+      })") >> sequence;
+      std::istringstream invalid(R"({"sequence":["delay"]})");
+      try {
+        invalid >> sequence;
+        FAIL() << "The new input references an undefined section";
+      } catch (const dnpsoup::PulseSequenceError &error) {
+        EXPECT_NE(std::string::npos, std::string(error.what()).find("[delay]"));
+      }
+
+      const auto [component, steps, index] = sequence.next();
+      EXPECT_TRUE(component.empty());
+      EXPECT_EQ(7u, steps);
+      EXPECT_EQ(0u, index);
+    }
+
     TEST(TestPulseSeq, DelayOnly){
       dnpsoup::PulseSequence seq(1.0e-8);
       // [number] x increment duration

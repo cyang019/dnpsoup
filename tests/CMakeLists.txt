@@ -68,4 +68,13 @@ target_include_directories(
 add_test(NAME test_dnpsoup_core
          COMMAND test_dnpsoup_core)
 
+if(TARGET dnpsoup_exec)
+  add_test(
+    NAME test_dnpsoup_cli
+    COMMAND ${CMAKE_COMMAND}
+      "-DDNPSOUP_EXEC=$<TARGET_FILE:dnpsoup_exec>"
+      "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/cli smoke test"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/test_cli.cmake"
+  )
+endif()
 
