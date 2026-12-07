@@ -124,16 +124,24 @@ jobs:
       - name: Build and bundle
         id: bundle
         run: |
-          cmake --build build --target dnpsoup_exec --parallel
+          # compiler errors also become annotations, readable without the log
+          if ! cmake --build build --target dnpsoup_exec --parallel 2>&1 | tee build.log; then
+            grep -E '(error|Error)( [A-Z]+[0-9]+)?:' build.log | head -10 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
           # MSVC builds put every binary in build/out
-          exe=$(ls build/dnpsoup_cli/dnpsoup_exec build/out/dnpsoup_exec.exe 2>/dev/null | head -1)
+          if [[ "$RUNNER_OS" == Windows ]]; then exe=build/out/dnpsoup_exec.exe; else exe=build/dnpsoup_cli/dnpsoup_exec; fi
           version=$("$exe" --version | tr -d '\r' | awk '{print $2}')
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "::error::tag $GITHUB_REF_NAME does not match project version $version"
             exit 1
           fi
           name="dnpsoup-$version-${{ matrix.platform }}"
-          cmake --install build --prefix "dist/$name"
+          if ! cmake --install build --prefix "dist/$name" 2>&1 | tee install.log; then
+            grep -A3 'CMake Error' install.log | head -12 | tr '\n' ' ' | sed 's/^/::error::/'; echo
+            exit 1
+          fi
           if [[ "$RUNNER_OS" == Windows ]]; then
             if [[ -n "$OPENBLAS_LICENSE" ]]; then cp "$OPENBLAS_LICENSE" "dist/$name/LICENSE-OpenBLAS.txt"; fi
             ls -l "dist/$name"
