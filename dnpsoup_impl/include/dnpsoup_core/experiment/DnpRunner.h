@@ -10,9 +10,14 @@
 #include <string>
 #include <cstdint>
 #include <utility>
+#include <functional>
 
 namespace dnpsoup {
   namespace DnpRunner {
+    /// Called once per finished sweep point with (x, enhancement), where x is
+    /// B0 (T) or the EMR frequency (Hz). Points can arrive out of order.
+    using PointCallback = std::function<void(double, double)>;
+
     std::vector<std::vector<double>> calcEigenValues(
         const Magnet &m,
         const Gyrotron &g,
@@ -98,7 +103,8 @@ namespace dnpsoup {
         const SpinType &acq_spin,
         const std::vector<Euler<>> &spin_sys_eulers,
         int ncores=1,
-        bool simple_averaging=false);
+        bool simple_averaging=false,
+        const PointCallback &on_point=nullptr);
 
     std::vector<std::pair<double, double>> calcFieldProfile(
         const Magnet &fields, 
@@ -109,7 +115,8 @@ namespace dnpsoup {
         const SpinType &acq_spin,
         const std::vector<Euler<>> &spin_sys_eulers,
         int ncores=1,
-        bool simple_averaging=false);
+        bool simple_averaging=false,
+        const PointCallback &on_point=nullptr);
 
     double calcPowderIntensity(
         const Magnet &m, 
