@@ -100,10 +100,86 @@ jobs:
           path: dist/${{ steps.bundle.outputs.name }}.tar.gz
           if-no-files-found: error
 
+  # On a release tag, sign the macOS bundles with the Developer ID and
+  # notarize them. The secrets live in the "release" environment, which only
+  # v* tags can use; pull requests skip this job and test unsigned bundles.
+  sign-macos:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: macos-15-intel
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: macos-*
+          path: dist
+      - name: Set up a temporary keychain with the signing identity
+        id: keychain
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(openssl rand -base64 24)
+          echo "::add-mask::$keychain_password"
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          curl -fsSL -o "$RUNNER_TEMP/DeveloperIDG2CA.cer" \
+            https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" \
+            | awk -F'"' '/Developer ID Application/ {print $2; exit}')
+          if [[ -z "$identity" ]]; then
+            echo "::error::no Developer ID Application identity in MACOS_CERTIFICATE_P12"
+            exit 1
+          fi
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+          echo "keychain=$keychain" >> "$GITHUB_OUTPUT"
+      - name: Sign and notarize
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH"
+          .github/scripts/sign-macos.sh "${{ steps.keychain.outputs.identity }}" dist/*/*.tar.gz
+          rm -f "$APPLE_API_KEY_PATH"
+      - name: Remove the keychain
+        if: always() && steps.keychain.outputs.keychain
+        run: security delete-keychain "${{ steps.keychain.outputs.keychain }}"
+      # Replace the unsigned artifacts so the tests and the release use these.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-arm64
+          path: dist/macos-arm64/*.tar.gz
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-x86_64
+          path: dist/macos-x86_64/*.tar.gz
+          overwrite: true
+          if-no-files-found: error
+
   # Run each bundle where nothing else of dnpsoup's is installed.
   test:
     name: test ${{ matrix.platform }} on ${{ matrix.label }}
-    needs: build
+    needs: [build, sign-macos]
+    # sign-macos is skipped outside release tags; test the unsigned bundles then
+    if: >-
+      !cancelled() && needs.build.result == 'success'
+      && (needs.sign-macos.result == 'success' || needs.sign-macos.result == 'skipped')
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.container }}
     strategy:
@@ -131,12 +207,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/engine"
           tar -C "$RUNNER_TEMP/engine" -xzf dist/*.tar.gz
           exe=$(ls "$RUNNER_TEMP"/engine/*/dnpsoup_exec)
-          if [[ "$RUNNER_OS" == Linux ]]; then ldd "$exe"; else otool -L "$exe"; fi
+          if [[ "$RUNNER_OS" == Linux ]]; then ldd "$exe"; else otool -L "$exe"; codesign -dv "$exe" 2>&1 | grep -E 'Authority|TeamIdentifier|Signature' || true; fi
           "$exe" --version
           cmake "-DDNPSOUP_EXEC=$exe" "-DTEST_DIR=$RUNNER_TEMP/smoke" -P tests/test_cli.cmake
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && !cancelled() && needs.test.result == 'success'
     needs: test
     runs-on: ubuntu-latest
     permissions:
