@@ -1,0 +1,157 @@
+# Builds a relocatable dnpsoup_exec bundle per platform, tests each bundle on
+# a clean machine, and on a version tag (v<major>.<minor>.<patch>, matching
+# project(VERSION) in CMakeLists.txt) publishes them as GitHub Release assets.
+#
+# Each asset is dnpsoup-<version>-<os>-<arch>.tar.gz holding one folder with
+# dnpsoup_exec, the libraries it loads and the licenses; SHA256SUMS lists
+# their checksums. dnpsoup-gui and dnpsoup-python pin a version and download
+# these instead of building the engine.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            runner: macos-15
+          - platform: macos-x86_64
+            runner: macos-15-intel
+          - platform: linux-x86_64
+            runner: ubuntu-latest
+            # glibc 2.28: runs on RHEL/Rocky/Alma 8, Ubuntu 20.04 and newer
+            container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install build tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          dnf install -y epel-release dnf-plugins-core
+          dnf config-manager --set-enabled powertools
+          dnf install -y openblas-devel lapack-devel
+          /opt/python/cp312-cp312/bin/pip install cmake ninja
+          echo /opt/python/cp312-cp312/bin >> "$GITHUB_PATH"
+
+      - name: Install build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Configure (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cblas_dir=$(dirname "$(rpm -ql openblas-devel | grep '/cblas\.h$' | head -1)")
+          lapacke_dir=$(dirname "$(rpm -ql lapack-devel | grep '/lapacke\.h$' | head -1)")
+          if [[ ! -f "$cblas_dir/cblas.h" || ! -f "$lapacke_dir/lapacke.h" ]]; then
+            echo "::error::cblas.h or lapacke.h not found in openblas-devel / lapack-devel"
+            exit 1
+          fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF \
+            -DDNPSOUP_BUNDLE=ON -DBLA_VENDOR=OpenBLAS \
+            -DCBLAS_INCLUDE_DIRS="$cblas_dir" -DLAPACKE_INCLUDE_DIRS="$lapacke_dir"
+
+      - name: Configure (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          sdk=$(xcrun --sdk macosx --show-sdk-path)
+          vecLib="$sdk/System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/Headers"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF \
+            -DDNPSOUP_BUNDLE=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_SYSROOT="$sdk" \
+            -DBLA_VENDOR=Apple -DCBLAS_INCLUDE_DIRS="$vecLib" -DCLAPACK_INCLUDE_DIRS="$vecLib" \
+            -DHAVE_CLAPACK=OFF -DHAVE_LAPACKE=OFF
+
+      - name: Build and bundle
+        id: bundle
+        run: |
+          cmake --build build --target dnpsoup_exec --parallel
+          version=$(./build/dnpsoup_cli/dnpsoup_exec --version | awk '{print $2}')
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match project version $version"
+            exit 1
+          fi
+          name="dnpsoup-$version-${{ matrix.platform }}"
+          cmake --install build --prefix "dist/$name"
+          ls -l "dist/$name"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: dist/${{ steps.bundle.outputs.name }}.tar.gz
+          if-no-files-found: error
+
+  # Run each bundle where nothing else of dnpsoup's is installed.
+  test:
+    name: test ${{ matrix.platform }} on ${{ matrix.label }}
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: macos-arm64, runner: macos-15, label: macos-15}
+          - {platform: macos-x86_64, runner: macos-15-intel, label: macos-15-intel}
+          - {platform: linux-x86_64, runner: ubuntu-latest, label: ubuntu-latest}
+          - {platform: linux-x86_64, runner: ubuntu-latest, label: rockylinux-8, container: "rockylinux:8"}
+    steps:
+      - name: Install test tools (Rocky Linux)
+        if: matrix.container
+        run: dnf install -y cmake git tar gzip
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tests/test_cli.cmake
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: dist
+      - name: Run the bundle from a fresh folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/engine"
+          tar -C "$RUNNER_TEMP/engine" -xzf dist/*.tar.gz
+          exe=$(ls "$RUNNER_TEMP"/engine/*/dnpsoup_exec)
+          if [[ "$RUNNER_OS" == Linux ]]; then ldd "$exe"; else otool -L "$exe"; fi
+          "$exe" --version
+          cmake "-DDNPSOUP_EXEC=$exe" "-DTEST_DIR=$RUNNER_TEMP/smoke" -P tests/test_cli.cmake
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" *.tar.gz SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --title "dnpsoup $GITHUB_REF_NAME" --generate-notes

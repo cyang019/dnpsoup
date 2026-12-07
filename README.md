@@ -55,6 +55,12 @@ DNP relies on the transfer of electron polarization (typically from an organic b
 
 ## Getting Started for Linux and MacOS
 
+### Prebuilt Binaries
+
+Each [release](https://github.com/cyang019/dnpsoup/releases) has a `dnpsoup-<version>-<platform>.tar.gz` for macOS (arm64, x86_64) and Linux x86_64 (glibc 2.28 or newer), plus `SHA256SUMS`. Extract it and run `dnpsoup_exec` from that folder; keep the libraries next to it. `dnpsoup_exec --version` prints the engine and input schema versions.
+
+To publish a release, set `project(VERSION)` in `CMakeLists.txt` and push a matching tag `v<version>`. The `release` workflow builds, tests and uploads the bundles.
+
 ### Download
 
 ``` bash
