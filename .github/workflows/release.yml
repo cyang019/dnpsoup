@@ -31,7 +31,9 @@ jobs:
       matrix:
         include:
           - platform: macos-arm64
-            runner: macos-26
+            # macos-26 runners often never start; the 12.0 deployment target
+            # keeps the bundle the same whichever macOS this label points to.
+            runner: macos-latest
           - platform: macos-x86_64
             runner: macos-15-intel
           - platform: linux-x86_64
@@ -186,7 +188,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {platform: macos-arm64, runner: macos-26, label: macos-26}
+          - {platform: macos-arm64, runner: macos-latest, label: macos-latest}
           - {platform: macos-x86_64, runner: macos-15-intel, label: macos-15-intel}
           - {platform: linux-x86_64, runner: ubuntu-latest, label: ubuntu-latest}
           - {platform: linux-x86_64, runner: ubuntu-latest, label: rockylinux-8, container: "rockylinux:8"}
