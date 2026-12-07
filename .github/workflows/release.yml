@@ -91,7 +91,10 @@ jobs:
           done
           # the build tree runs dnpsoup_exec.exe, which needs libopenblas.dll
           cygpath -w "$dll_dir" >> "$GITHUB_PATH"
-          echo "OPENBLAS_LICENSE=$(find "$root" -maxdepth 2 -iname 'LICENSE*' | head -1)" >> "$GITHUB_ENV"
+          # the binary zip has no license file; take it from the same tag's source
+          curl -fsSL -o "$root/LICENSE-OpenBLAS.txt" \
+            "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v$OPENBLAS_VERSION/LICENSE"
+          echo "OPENBLAS_LICENSE=$root/LICENSE-OpenBLAS.txt" >> "$GITHUB_ENV"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF \
             -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl \
             -DDNPSOUP_BUNDLE=ON -DDNPSOUP_BUNDLE_DLL_DIRS="$dll_dir" \
@@ -147,11 +150,40 @@ jobs:
             exit 1
           fi
           if [[ "$RUNNER_OS" == Windows ]]; then
-            if [[ -n "$OPENBLAS_LICENSE" ]]; then cp "$OPENBLAS_LICENSE" "dist/$name/LICENSE-OpenBLAS.txt"; fi
+            if [[ -n "$OPENBLAS_LICENSE" ]]; then
+              cp "$OPENBLAS_LICENSE" "dist/$name/LICENSE-OpenBLAS.txt"
+            else
+              echo "::warning::OpenBLAS $OPENBLAS_VERSION has no LICENSE file to ship"
+            fi
+            echo "::notice::bundle: $(ls "dist/$name" | paste -sd ' ' -)"
             ls -l "dist/$name"
             (cd dist && 7z a -tzip "$name.zip" "$name" > /dev/null)
             echo "archive=dist/$name.zip" >> "$GITHUB_OUTPUT"
           else
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              # OpenBLAS, LAPACK and the Fortran runtime come from the system:
+              # ship the package and license of each library the bundle holds
+              notices="dist/$name/THIRD-PARTY-LICENSES.txt"
+              : > "$notices"
+              for lib in "dist/$name"/*.so*; do
+                base=$(basename "$lib")
+                case "$base" in libdnpsoup_core.*|libmatrix.*) continue ;; esac
+                orig=$(ldconfig -p | awk -v b="$base" '$1 == b {print $NF; exit}')
+                pkg=""
+                if [[ -n "$orig" ]]; then pkg=$(rpm -qf --qf '%{NAME}\n' "$(readlink -f "$orig")" | head -1 || true); fi
+                if [[ -z "$pkg" ]]; then
+                  echo "::warning::no package found for $base"
+                  continue
+                fi
+                {
+                  echo "== $base: $(rpm -q --qf '%{NAME}-%{VERSION}, license %{LICENSE}' "$pkg")"
+                  for text in $(rpm -qL "$pkg"); do
+                    if [[ -f "$text" ]]; then echo "-- $text"; cat "$text"; echo; fi
+                  done
+                } >> "$notices"
+              done
+              echo "::notice::third-party libraries: $(grep '^==' "$notices" | sed 's/^== //' | paste -sd ';' -)"
+            fi
             ls -l "dist/$name"
             tar -C dist -czf "dist/$name.tar.gz" "$name"
             echo "archive=dist/$name.tar.gz" >> "$GITHUB_OUTPUT"

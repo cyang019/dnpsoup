@@ -57,9 +57,9 @@ DNP relies on the transfer of electron polarization (typically from an organic b
 
 ### Prebuilt Binaries
 
-Each [release](https://github.com/cyang019/dnpsoup/releases) has a `dnpsoup-<version>-<platform>.tar.gz` for macOS (arm64, x86_64) and Linux x86_64 (glibc 2.28 or newer), plus `SHA256SUMS`. Extract it and run `dnpsoup_exec` from that folder; keep the libraries next to it. `dnpsoup_exec --version` prints the engine and input schema versions. From 0.2.1 on, the macOS bundles are signed with a Developer ID and notarized by Apple, so they also run when downloaded in a browser; the first run needs an internet connection for macOS to check the notarization.
+Each [release](https://github.com/cyang019/dnpsoup/releases) has a `dnpsoup-<version>-<platform>.tar.gz` for macOS (arm64, x86_64) and Linux x86_64 (glibc 2.28 or newer), a `dnpsoup-<version>-windows-x86_64.zip` from 0.2.2 on (see [Windows](#getting-started-for-windows)), plus `SHA256SUMS`. Extract it and run `dnpsoup_exec` from that folder; keep the libraries next to it. `dnpsoup_exec --version` prints the engine and input schema versions. From 0.2.2 on, the macOS bundles are signed with a Developer ID and notarized by Apple, so they also run when downloaded in a browser; the first run needs an internet connection for macOS to check the notarization. `THIRD-PARTY-LICENSES.txt` (Linux) and `LICENSE-OpenBLAS.txt` (Windows) cover the libraries a bundle carries.
 
-To publish a release, set `project(VERSION)` in `CMakeLists.txt` and push a matching tag `v<version>`. The `release` workflow builds, signs and notarizes (macOS), tests and uploads the bundles. Signing uses the secrets `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER_ID` of the repository's `release` environment, which only `v*` tags can use.
+To publish a release, set `project(VERSION)` in `CMakeLists.txt` and push a matching tag `v<version>`. The `release` workflow builds, signs and notarizes (macOS), tests and uploads the bundles. Notarization waits up to 2 hours per bundle; if Apple has not answered by then, the job fails with the submission id, and **Re-run failed jobs** submits again. Signing uses the secrets `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER_ID` of the repository's `release` environment, which only `v*` tags can use.
 
 ### Download
 
@@ -130,29 +130,36 @@ Most simulations are long running, especially field profiles with powder averagi
 
 ## Getting Started for Windows
 
-### Prerequisites
+### Prebuilt Binaries
 
-+ git: [https://git-scm.com/download/win](https://git-scm.com/download/win)
+From 0.2.2 on, each [release](https://github.com/cyang019/dnpsoup/releases) has `dnpsoup-<version>-windows-x86_64.zip` for 64-bit Windows 10 or newer. Extract it and run `dnpsoup_exec.exe` from that folder, for example in PowerShell:
 
-+ Visual Studio: [https://visualstudio.microsoft.com](https://visualstudio.microsoft.com)
-  
-  Install c++ development environment by using *Visual Studio Installer*
-  + install c++ desktop development tools
-  + install cmake
-
-+ mkl (BLAS/LAPACK support): [https://software.intel.com/oneapi/onemkl](https://software.intel.com/oneapi/onemkl)
-  - make sure *Intel Math Kernel Library* within the Software Installer is selected. Install mkl in the default location within *C:\Program Files (x86)*.
-
-### Download and Compile
-
-1. Open `Git Bash`, browse to a desired folder,
-```bash
-git clone --recursive https://github.com/cyang019/dnpsoup.git
+```powershell
+.\dnpsoup_exec.exe --version
+.\dnpsoup_exec.exe input.json output.result
 ```
 
-2. Open `Visual Studio`, on the menu bar, `File`->`Open`->`Folder...` to open the dnpsoup folder. Within the `Solution Explorer - Folder View`, right click on the **CMakeLists.txt** in the root directory of the project to build.
+The folder also holds `dnpsoup_core.dll`, `matrix.dll`, OpenBLAS (`libopenblas.dll`) and the Visual C++ runtime, so nothing else needs installing; keep them next to `dnpsoup_exec.exe`.
 
-3. Open the `Developer Command Prompt for VS <version number>`, browse to `<dnpsoup_folder>\out\build\x64-Release or x64-Debug\out`, the executable `dnpsoup_exec.exe` should locate here.
+### Build from Source
+
+The release workflow (`.github/workflows/release.yml`) builds the same way.
+
+1. Install [Visual Studio](https://visualstudio.microsoft.com) (or its Build Tools) with *Desktop development with C++*, which includes CMake and Ninja, and [git](https://git-scm.com/download/win).
+2. Download `OpenBLAS-<version>-x64.zip` from [OpenBLAS releases](https://github.com/OpenMathLib/OpenBLAS/releases) and extract it, e.g. to `C:\OpenBLAS`.
+3. In the *x64 Native Tools Command Prompt for VS*:
+
+```bat
+git clone --recursive https://github.com/cyang019/dnpsoup.git
+cd dnpsoup
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF ^
+  -DBLAS_LIBRARIES=C:/OpenBLAS/lib/libopenblas.lib -DCBLAS_INCLUDE_DIRS=C:/OpenBLAS/include ^
+  -DDNPSOUP_BUNDLE=ON -DDNPSOUP_BUNDLE_DLL_DIRS=C:/OpenBLAS/bin
+cmake --build build --target dnpsoup_exec
+cmake --install build --prefix dnpsoup-windows
+```
+
+`dnpsoup-windows` then holds a folder like the release zip. To run `build\out\dnpsoup_exec.exe` directly, put `C:\OpenBLAS\bin` on `PATH`. Without `BLAS_LIBRARIES`, the build looks for Intel oneMKL in its default location instead.
 
 ## Examples
 
