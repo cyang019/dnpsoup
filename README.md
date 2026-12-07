@@ -28,7 +28,6 @@ please email `yangcnju@gmail` for questions or suggestions.
 - [Expect Long Run Times](#expect-long-run-times)
 - [Getting Started (Windows)](#getting-started-for-windows)
 - [Expected Input JSON File Format](#expected-input-json-file-format)
-- [Known Issues](#known-issues)
 - [Authors](#authors)
 - [Citing DNPSOUP](#citing-dnpsoup)
 - [Acknowledgements](#acknowledgements)
@@ -244,10 +243,6 @@ git clone --recursive https://github.com/cyang019/dnpsoup.git
 }
 ```
 
-
-## Known Issues
-
-- `DnpRunner::calcBuildUpEnhancement` (single-crystal build-up enhancement) passes `sampling_step_size` where `calcBuildUp` expects `ignore_all_power`. With any step size above 0, the signal build-up is computed with all power ignored and the step size falls back to 1. Nothing in the CLI or the API calls this function yet; the powder version (`PowderBuildUpEnhancement`) is not affected.
 
 ## Authors
 Chen Yang, Kong Ooi Tan, and Robert G. Griffin
