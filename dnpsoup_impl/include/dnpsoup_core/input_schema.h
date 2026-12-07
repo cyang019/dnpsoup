@@ -18,6 +18,9 @@ namespace dnpsoup {
   void validateInput(const nlohmann::json &spinsys_js,
                      const nlohmann::json &pulseseq_js,
                      const nlohmann::json &settings_js);
+
+  // Checks a combined document, including its top-level keys.
+  void validateInput(const nlohmann::json &input);
 } // namespace dnpsoup
 
 #endif

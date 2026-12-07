@@ -87,8 +87,8 @@ namespace dnpsoup {
     // chose is relevant.
     class Reporter {
     public:
-      Reporter(InputPart part, const jsoncons::json &instance)
-        : m_part(part), m_schema(schemaFor(part)), m_instance(instance) {}
+      Reporter(const char *part, const PartSchema &schema, const jsoncons::json &instance)
+        : m_part(part), m_schema(schema), m_instance(instance) {}
 
       void collect(const validation_message &msg)
       {
@@ -112,7 +112,7 @@ namespace dnpsoup {
     private:
       void add(const std::string &location, const std::string &message)
       {
-        std::string line = std::string(partName(m_part)) + location + ": " + message;
+        std::string line = std::string(m_part) + location + ": " + message;
         if(std::find(m_lines.begin(), m_lines.end(), line) == m_lines.end()){
           m_lines.push_back(std::move(line));
         }
@@ -207,24 +207,44 @@ namespace dnpsoup {
         add(here + "/" + tag, text);
       }
 
-      InputPart m_part;
+      const char *m_part;
       const PartSchema &m_schema;
       const jsoncons::json &m_instance;
       std::vector<std::string> m_lines;
     };
+    std::vector<std::string> collectErrors(const char *part, const PartSchema &schema,
+                                          const jsoncons::json &instance)
+    {
+      Reporter reporter(part, schema, instance);
+      schema.compiled.validate(instance, [&](const validation_message &msg) {
+          reporter.collect(msg);
+          return jsoncons::jsonschema::walk_result::advance;
+      });
+      return reporter.lines();
+    }
+
+    void throwInputErrors(const std::vector<std::string> &errors)
+    {
+      if(errors.empty()) return;
+
+      constexpr std::size_t max_listed = 20;
+      std::ostringstream oss;
+      oss << "Input does not match the DNPSOUP input schema (" << errors.size()
+          << (errors.size() == 1 ? " problem" : " problems") << "):";
+      for(std::size_t i = 0; i < errors.size() && i < max_listed; ++i){
+        oss << "\n  " << errors[i];
+      }
+      if(errors.size() > max_listed){
+        oss << "\n  ... and " << errors.size() - max_listed << " more";
+      }
+      throw InputError(oss.str());
+    }
   } // namespace
 
   std::vector<std::string> schemaErrors(InputPart part, const nlohmann::json &part_js)
   {
     // nlohmann and jsoncons are separate JSON libraries: hand the document over as text.
-    const auto instance = jsoncons::json::parse(part_js.dump());
-    Reporter reporter(part, instance);
-    schemaFor(part).compiled.validate(instance,
-      [&](const validation_message &msg) {
-        reporter.collect(msg);
-        return jsoncons::jsonschema::walk_result::advance;
-      });
-    return reporter.lines();
+    return collectErrors(partName(part), schemaFor(part), jsoncons::json::parse(part_js.dump()));
   }
 
   void validateInput(const nlohmann::json &spinsys_js,
@@ -232,27 +252,30 @@ namespace dnpsoup {
                      const nlohmann::json &settings_js)
   {
     std::vector<std::string> errors;
-    for(const auto &[part, js] : {
-          std::pair<InputPart, const nlohmann::json*>{
-            InputPart::SpinSys, &unwrap(spinsys_js, "spinsys")},
-          std::pair<InputPart, const nlohmann::json*>{
-            InputPart::PulseSeq, &unwrap(pulseseq_js, "pulse_sequence")},
-          std::pair<InputPart, const nlohmann::json*>{InputPart::Settings, &settings_js}}){
-      auto part_errors = schemaErrors(part, *js);
+    const auto addPart = [&](InputPart part, const nlohmann::json &js) {
+      const auto part_errors = schemaErrors(part, js);
       errors.insert(errors.end(), part_errors.begin(), part_errors.end());
-    }
-    if(errors.empty()) return;
+    };
+    addPart(InputPart::SpinSys, unwrap(spinsys_js, "spinsys"));
+    addPart(InputPart::PulseSeq, unwrap(pulseseq_js, "pulse_sequence"));
+    addPart(InputPart::Settings, settings_js);
+    throwInputErrors(errors);
+  }
 
-    constexpr std::size_t max_listed = 20;
-    std::ostringstream oss;
-    oss << "Input does not match the DNPSOUP input schema (" << errors.size()
-        << (errors.size() == 1 ? " problem" : " problems") << "):";
-    for(std::size_t i = 0; i < errors.size() && i < max_listed; ++i){
-      oss << "\n  " << errors[i];
+  void validateInput(const nlohmann::json &input)
+  {
+    static const PartSchema combined = compile(schema_text::dnpsoup_input);
+    auto instance = jsoncons::json::parse(input.dump());
+    if(instance.is_object()){
+      for(const auto &[part, wrapper] : {std::pair{"spinsys", "spinsys"},
+                                         std::pair{"pulseseq", "pulse_sequence"}}){
+        if(instance.contains(part) && instance.at(part).is_object()
+            && instance.at(part).contains(wrapper)){
+          auto unwrapped = instance.at(part).at(wrapper);
+          instance[part] = std::move(unwrapped);
+        }
+      }
     }
-    if(errors.size() > max_listed){
-      oss << "\n  ... and " << errors.size() - max_listed << " more";
-    }
-    throw InputError(oss.str());
+    throwInputErrors(collectErrors("input", combined, instance));
   }
 } // namespace dnpsoup

@@ -18,7 +18,7 @@ jobs:
       - run: git submodule update --init
       - run: cmake -DCMAKE_BUILD_TYPE=Release -B build
       - run: cmake --build build
-      - run: ./build/tests/test_dnpsoup_core 
+      - run: cd build && ctest --output-on-failure
 
 # Orchestrate our job run sequence
 workflows:

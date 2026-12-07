@@ -56,6 +56,9 @@ namespace {
       PulseSeq p2;
       iss >> p2;
       ASSERT_EQ(0u, p2.size());
+
+      std::istringstream(R"({"pulse_sequence": {}})") >> p2;
+      EXPECT_EQ(0u, p2.size());
     }
 
     TEST(TestPulseSeq, ChirpAndPhaseResetRoundTrip){

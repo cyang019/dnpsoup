@@ -12,6 +12,15 @@ using namespace std;
 
 
 namespace dnpsoup {
+  namespace {
+    Euler<> readEuler(const json &parent)
+    {
+      const auto euler = parent.value("euler", json::object());
+      return Euler<>(euler.value("alpha", 0.0), euler.value("beta", 0.0),
+                     euler.value("gamma", 0.0));
+    }
+  }
+
   std::size_t calcDimBeforeId(
       const std::map<SpinId, SpinEntity> &spins, const SpinId &sid)
   {
@@ -674,9 +683,6 @@ namespace dnpsoup {
     if(j.find("spins") == j.end()){
       throw NameNotFoundInInput("cannot find 'spins' in input stream.");
     }
-    if(j.find("euler") == j.end()){
-      throw NameNotFoundInInput("cannot find 'euler' in input stream.");
-    }
     for(auto &[sid_js, spin_js] : j["spins"].items()){
       auto t = toSpinType(spin_js["type"]);
       auto x = spin_js["x"].get<double>();
@@ -700,11 +706,7 @@ namespace dnpsoup {
       SpinId sid(stoi(sid_js));
       spin_sys.addSpin(sid, spin_entity, false);
     }
-    auto euler_js = j["euler"];
-    double alpha = euler_js["alpha"].get<double>();
-    double beta = euler_js["beta"].get<double>();
-    double gamma = euler_js["gamma"].get<double>();
-    spin_sys.setEuler(Euler<>(alpha, beta, gamma));
+    spin_sys.setEuler(readEuler(j));
     for(auto &interaction_js : j["interactions"]){
       auto interaction_name = interaction_js["name"].get<string>();
       auto interaction = interaction_js["entries"];
@@ -724,11 +726,7 @@ namespace dnpsoup {
         const double x = interaction["x"].get<double>();
         const double y = interaction["y"].get<double>();
         const double z = interaction["z"].get<double>();
-        auto euler_js = interaction["euler"];
-        const auto a = euler_js["alpha"].get<double>();
-        const auto b = euler_js["beta"].get<double>();
-        const auto g = euler_js["gamma"].get<double>();
-        const auto angle = Euler<>(a,b,g);
+        const auto angle = readEuler(interaction);
         if(interaction_name == "csa"){
           spin_sys.setCsa(sid, x, y, z, angle);
 #ifndef NDEBUG
