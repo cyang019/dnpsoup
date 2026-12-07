@@ -165,10 +165,15 @@ jobs:
               # ship the package and license of each library the bundle holds
               notices="dist/$name/THIRD-PARTY-LICENSES.txt"
               : > "$notices"
+              covered=" "
               for lib in "dist/$name"/*.so*; do
                 base=$(basename "$lib")
                 case "$base" in libdnpsoup_core.*|libmatrix.*) continue ;; esac
-                orig=$(ldconfig -p | awk -v b="$base" '$1 == b {print $NF; exit}')
+                # a library can be there under two names (libz.so.1, libz.so.1.2.11)
+                sum=$(sha256sum < "$lib" | cut -c1-64)
+                [[ "$covered" == *" $sum "* ]] && continue
+                covered="$covered$sum "
+                orig=$(find /usr/lib64 /usr/lib /lib64 -maxdepth 1 -name "$base" 2>/dev/null | head -1 || true)
                 pkg=""
                 if [[ -n "$orig" ]]; then pkg=$(rpm -qf --qf '%{NAME}\n' "$(readlink -f "$orig")" | head -1 || true); fi
                 if [[ -z "$pkg" ]]; then
