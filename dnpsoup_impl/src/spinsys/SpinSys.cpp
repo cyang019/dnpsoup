@@ -744,6 +744,16 @@ namespace dnpsoup {
 #endif
         }
       }
+      else if(interaction_name == "dipole"
+          || interaction_name == "hyperfine"
+          || interaction_name == "throughspace"){
+        // set in the loop below, after shielding / csa
+      }
+      else{
+        throw NameNotFoundInInput(
+            "unknown interaction name '" + interaction_name
+            + "'; expected one of scalar, csa, shielding, dipole, hyperfine, throughspace.");
+      }
     }
     // dipole needs to get defined after shielding / csa
     // because electron gyromagnetic ratio depends on g

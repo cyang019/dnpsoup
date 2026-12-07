@@ -43,15 +43,6 @@
           "id1": 0,
           "id2": 1
         }
-      },
-      {
-        "name": "Scalar",
-        "id": 3,
-        "entries": {
-          "value": 2000000,
-          "id1": 0,
-          "id2": 1
-        }
       }
     ],
     "spins": {
