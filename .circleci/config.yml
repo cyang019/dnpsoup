@@ -6,11 +6,15 @@ jobs:
     docker:
       - image: cyang019/cpphpc:latest
     steps:
-      - add_ssh_keys:
-          fingerprints:
-            - "43:09:70:bc:a2:be:3d:5f:48:d9:bc:7d:5d:c8:ee:21"
       - checkout
-      - run: git submodule sync
+      # checkout rewrites https://github.com URLs to SSH, and its key only opens this
+      # repo. The matrix submodule is public, so fetch it over plain HTTPS.
+      - run:
+          name: Fetch submodules over HTTPS
+          command: |
+            { git config --global --get-regexp '^url\..*\.insteadof$' || true; } | cut -d' ' -f1 | sort -u |
+              while read -r key; do git config --global --unset-all "$key"; done
+            git submodule sync
       - run: git submodule update --init
       - run: cmake -DCMAKE_BUILD_TYPE=Release -B build
       - run: cmake --build build
