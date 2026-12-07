@@ -3,7 +3,7 @@
   "$id": "https://github.com/cyang019/dnpsoup-python/schema/v2/dnpsoup-input.schema.json",
   "title": "DNPSOUP input",
   "description": "Complete input for dnpsoup_exec: spin system, pulse sequence and settings.",
-  "x-dnpsoup-schema-version": "2.1.0",
+  "x-dnpsoup-schema-version": "2.1.1",
   "$defs": {
     "BuildUpDetails": {
       "additionalProperties": false,
@@ -203,16 +203,21 @@
           "type": "integer"
         },
         "params": {
-          "additionalProperties": {
-            "type": "number"
-          },
+          "additionalProperties": false,
           "title": "Params",
-          "type": "object"
+          "type": "object",
+          "patternProperties": {
+            "^": {
+              "type": "number"
+            }
+          }
         },
         "type": {
           "enum": [
             "Chirp",
-            "chirp"
+            "chirp",
+            "ChirpPulse",
+            "chirp-pulse"
           ],
           "title": "Type",
           "type": "string"
@@ -331,11 +336,14 @@
           "type": "integer"
         },
         "params": {
-          "additionalProperties": {
-            "type": "number"
-          },
+          "additionalProperties": false,
           "title": "Params",
-          "type": "object"
+          "type": "object",
+          "patternProperties": {
+            "^": {
+              "type": "number"
+            }
+          }
         },
         "type": {
           "enum": [
@@ -1692,11 +1700,14 @@
           "type": "integer"
         },
         "params": {
-          "additionalProperties": {
-            "type": "number"
-          },
+          "additionalProperties": false,
           "title": "Params",
-          "type": "object"
+          "type": "object",
+          "patternProperties": {
+            "^": {
+              "type": "number"
+            }
+          }
         },
         "type": {
           "enum": [
@@ -1751,72 +1762,83 @@
           "type": "number"
         },
         "components": {
-          "additionalProperties": {
-            "additionalProperties": {
-              "$ref": "#/$defs/Channel"
-            },
-            "propertyNames": {
-              "enum": [
-                "e",
-                "E",
-                "H",
-                "H1",
-                "h",
-                "h1",
-                "D",
-                "D1",
-                "d",
-                "d1",
-                "C13",
-                "c13",
-                "N14",
-                "n14",
-                "N15",
-                "n15",
-                "O17",
-                "o17",
-                "BulkH",
-                "HBulk"
-              ]
-            },
-            "type": "object",
-            "minProperties": 1
-          },
+          "additionalProperties": false,
           "title": "Components",
-          "type": "object"
+          "type": "object",
+          "patternProperties": {
+            "^": {
+              "additionalProperties": false,
+              "propertyNames": {
+                "enum": [
+                  "e",
+                  "E",
+                  "H",
+                  "H1",
+                  "h",
+                  "h1",
+                  "D",
+                  "D1",
+                  "d",
+                  "d1",
+                  "C13",
+                  "c13",
+                  "N14",
+                  "n14",
+                  "N15",
+                  "n15",
+                  "O17",
+                  "o17",
+                  "BulkH",
+                  "HBulk"
+                ]
+              },
+              "type": "object",
+              "minProperties": 1,
+              "patternProperties": {
+                "^": {
+                  "$ref": "#/$defs/Channel"
+                }
+              }
+            }
+          }
         },
         "sections": {
-          "additionalProperties": {
-            "discriminator": {
-              "mapping": {
-                "Chirp": "#/$defs/ChirpSection",
-                "Delay": "#/$defs/DelaySection",
-                "Pulse": "#/$defs/PulseSection",
-                "Section": "#/$defs/SectionGroup",
-                "chirp": "#/$defs/ChirpSection",
-                "delay": "#/$defs/DelaySection",
-                "pulse": "#/$defs/PulseSection",
-                "section": "#/$defs/SectionGroup"
-              },
-              "propertyName": "type"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/$defs/PulseSection"
-              },
-              {
-                "$ref": "#/$defs/ChirpSection"
-              },
-              {
-                "$ref": "#/$defs/DelaySection"
-              },
-              {
-                "$ref": "#/$defs/SectionGroup"
-              }
-            ]
-          },
+          "additionalProperties": false,
           "title": "Sections",
-          "type": "object"
+          "type": "object",
+          "patternProperties": {
+            "^": {
+              "discriminator": {
+                "mapping": {
+                  "Chirp": "#/$defs/ChirpSection",
+                  "ChirpPulse": "#/$defs/ChirpSection",
+                  "Delay": "#/$defs/DelaySection",
+                  "Pulse": "#/$defs/PulseSection",
+                  "Section": "#/$defs/SectionGroup",
+                  "chirp": "#/$defs/ChirpSection",
+                  "chirp-pulse": "#/$defs/ChirpSection",
+                  "delay": "#/$defs/DelaySection",
+                  "pulse": "#/$defs/PulseSection",
+                  "section": "#/$defs/SectionGroup"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/PulseSection"
+                },
+                {
+                  "$ref": "#/$defs/ChirpSection"
+                },
+                {
+                  "$ref": "#/$defs/DelaySection"
+                },
+                {
+                  "$ref": "#/$defs/SectionGroup"
+                }
+              ]
+            }
+          }
         },
         "sequence": {
           "description": "Top-level section names, run in order",
@@ -2560,11 +2582,14 @@
           "type": "integer"
         },
         "params": {
-          "additionalProperties": {
-            "type": "number"
-          },
+          "additionalProperties": false,
           "title": "Params",
-          "type": "object"
+          "type": "object",
+          "patternProperties": {
+            "^": {
+              "type": "number"
+            }
+          }
         },
         "type": {
           "enum": [

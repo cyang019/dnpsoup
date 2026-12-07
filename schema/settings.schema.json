@@ -3,7 +3,7 @@
   "$id": "https://github.com/cyang019/dnpsoup-python/schema/v2/settings.schema.json",
   "title": "DNPSOUP settings",
   "description": "Hardware, powder averaging and task.",
-  "x-dnpsoup-schema-version": "2.1.0",
+  "x-dnpsoup-schema-version": "2.1.1",
   "$defs": {
     "BuildUpDetails": {
       "additionalProperties": false,

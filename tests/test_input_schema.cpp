@@ -78,18 +78,7 @@ TEST(InputSchema, EveryFullExampleValidates)
       continue;
     }
     ++checked;
-    std::vector<std::string> errors;
-    for(const auto &[part, key] : {std::pair{InputPart::SpinSys, "spinsys"},
-                                   std::pair{InputPart::PulseSeq, "pulseseq"},
-                                   std::pair{InputPart::Settings, "settings"}}){
-      const json &part_js = js.at(key);
-      auto part_errors = schemaErrors(part,
-          part == InputPart::SpinSys && part_js.contains("spinsys") ? part_js.at("spinsys")
-          : part == InputPart::PulseSeq && part_js.contains("pulse_sequence")
-            ? part_js.at("pulse_sequence") : part_js);
-      errors.insert(errors.end(), part_errors.begin(), part_errors.end());
-    }
-    EXPECT_TRUE(errors.empty()) << path << joined(errors);
+    EXPECT_NO_THROW(dnpsoup::validateInput(js)) << path;
   }
   EXPECT_GT(checked, 1000u);
 }
@@ -120,6 +109,8 @@ TEST(InputSchema, WrappedPartsAreUnwrapped)
   const json spinsys = {{"spinsys", js["spinsys"]}};
   const json pulseseq = {{"pulse_sequence", js["pulseseq"]}};
   EXPECT_NO_THROW(dnpsoup::validateInput(spinsys, pulseseq, js["settings"]));
+  const json wrapped = {{"spinsys", spinsys}, {"pulseseq", pulseseq}, {"settings", js["settings"]}};
+  EXPECT_NO_THROW(dnpsoup::validateInput(wrapped));
 }
 
 TEST(InputSchema, EngineSpellingsAreAccepted)

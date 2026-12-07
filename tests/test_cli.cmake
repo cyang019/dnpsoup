@@ -176,3 +176,41 @@ if(NOT schema_error_log MATCHES "does not match the DNPSOUP input schema"
    OR NOT schema_error_log MATCHES "settings/Probe")
   message(FATAL_ERROR "Expected a schema error naming settings/Probe")
 endif()
+
+string(REPLACE [=["settings": {]=] [=["setings": {}, "settings": {]=] extra_root "${config}")
+run_case(extra_root "${extra_root}" 1)
+if(NOT extra_root_log MATCHES "input/setings:.*not allowed")
+  message(FATAL_ERROR "Expected the combined schema to identify the extra top-level key")
+endif()
+
+string(REPLACE [=["acq":"H"]=] [=["acq":"C13"]=] missing_acq "${config}")
+run_case(missing_acq "${missing_acq}" 1)
+if(NOT missing_acq_log MATCHES "settings/acq: 'C13' is not a spin type in spinsys")
+  message(FATAL_ERROR "Expected a diagnostic for an acquisition spin absent from the spin system")
+endif()
+
+string(REPLACE [=["euler": {"alpha":0, "beta":0, "gamma":0},]=] "" default_euler "${config}")
+string(REPLACE [=[,
+        "euler":{"alpha":0,"beta":0,"gamma":0}]=] "" default_euler "${default_euler}")
+run_case(default_euler "${default_euler}" 0)
+string(REPLACE [=["spinsys": {]=] [=["spinsys": {"euler": {"beta":0},]=]
+  partial_euler "${default_euler}")
+run_case(partial_euler "${partial_euler}" 0)
+foreach(case IN ITEMS default_euler partial_euler)
+  file(READ "${TEST_DIR}/${case}.result" euler_result)
+  if(NOT euler_result STREQUAL result_before)
+    message(FATAL_ERROR "Expected zero defaults for the missing Euler angles in ${case}")
+  endif()
+endforeach()
+
+string(REPLACE [=["frequency":1e6, ]=] "" missing_frequency "${config}")
+run_case(missing_frequency "${missing_frequency}" 1)
+if(NOT missing_frequency_log MATCHES "pulseseq/components/mw/e:.*frequency")
+  message(FATAL_ERROR "Expected the report to identify the missing frequency in channel mw/e")
+endif()
+
+foreach(alias IN ITEMS ChirpPulse chirp-pulse)
+  string(REPLACE [=["type":"Pulse"]=]
+    "\"type\":\"${alias}\", \"span\":1e6, \"spin type\":\"e\"" chirp "${config}")
+  run_case("chirp_${alias}" "${chirp}" 0)
+endforeach()

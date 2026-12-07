@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "engine_impl.h"
+#include "dnpsoup_core/input_schema.h"
 #include "json.hpp"
 #include <fstream>
 #include <sstream>
@@ -36,6 +37,7 @@ void dnpsoup_exec(const std::string &spinsys_filename,
 	json exp_js;
 	exp_stream >> exp_js;
 	cout << "experiment file loaded: " << experiment_filename << endl;
+  dnpsoup::validateInput(spinsys_js, pulseseq_js, exp_js);
   dnpsoup_exec_internal(spinsys_js, pulseseq_js, exp_js, result_filename);
 }
 
@@ -49,20 +51,12 @@ void dnpsoup_exec0(const std::string &config_filename,
 	config_stream.open(config_filename.c_str());
 	json config_js;
   config_stream >> config_js; 
-  if(config_js.find("spinsys") == config_js.end()){
-    throw std::runtime_error("Cannot find spinsys configuration");
-  }
-  if(config_js.find("pulseseq") == config_js.end()){
-    throw std::runtime_error("Cannot find pulseseq configuration");
-  }
-  if(config_js.find("settings") == config_js.end()){
-    throw std::runtime_error("Cannot find settings configuration");
-  }
-  json spinsys_js = config_js["spinsys"];
+  dnpsoup::validateInput(config_js);
+	const auto &spinsys_js = config_js.at("spinsys");
 	cout << "spinsys loaded... " << endl;
-  json pulseseq_js = config_js["pulseseq"];
+	const auto &pulseseq_js = config_js.at("pulseseq");
   cout << "pulse sequence loaded..." << endl;
-  json exp_js = config_js["settings"];
+	const auto &exp_js = config_js.at("settings");
   cout << "experiment loaded..." << endl;
   dnpsoup_exec_internal(spinsys_js, pulseseq_js, exp_js, result_filename);
 }

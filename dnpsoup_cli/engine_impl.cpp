@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <chrono>
 #include <iomanip>
+#include <algorithm>
 #include <limits>
 #include <cmath>
 #include <thread>
@@ -65,9 +66,6 @@ void dnpsoup_exec_internal(
     const nlohmann::json &settings_js,
     const std::string &result_filename)
 {
-  // Reject input the shared schema does not allow before reading any of it.
-  validateInput(spinsys_js, pulseseq_js, settings_js);
-
   SpinSys spinsys;
 	if(spinsys_js.find("spinsys") != spinsys_js.end()){
 	  istringstream spinsys_iss(spinsys_js["spinsys"].dump());
@@ -81,6 +79,13 @@ void dnpsoup_exec_internal(
   ofs << spinsys;
   ofs.close();
 #endif
+
+  const auto acq = settings_js.at("acq").get<string>();
+  const auto acq_t = toSpinType(acq);
+  const auto spin_types = spinsys.getSpinTypes();
+  if(std::find(spin_types.begin(), spin_types.end(), acq_t) == spin_types.end()){
+    throw InputError("settings/acq: '" + acq + "' is not a spin type in spinsys.");
+  }
 
   std::istringstream pulseseq_iss(pulseseq_js.dump());
   PulseSequence seq;
@@ -98,9 +103,6 @@ void dnpsoup_exec_internal(
 	string task_str = j["task"].get<string>();
 	cout << "task: " << task_str << endl;
 	auto probe = Probe(j);
-	if(j.find("acq") == j.end()){
-		throw std::runtime_error("Cannot find acq in the input json.");
-	}
 	cout << "Probe loaded..." << endl;
 
   auto getEulerFromJson = [](const json &j) {
@@ -156,7 +158,6 @@ void dnpsoup_exec_internal(
 		return;
 	}
 
-	SpinType acq_t = toSpinType(j["acq"].get<string>());
 	if(task_str == "Intensity" || task_str == "BuildUp"){
 		auto magnet = Magnet(j);
 		cout << "Magnet loaded..." << endl;
