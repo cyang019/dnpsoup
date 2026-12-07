@@ -192,7 +192,7 @@ git clone --recursive https://github.com/cyang019/dnpsoup.git
     "increment": 1.0e-9,
     "sections": {
       "section-name": {
-        "names-within-section": [
+        "names": [
           "name1"          
         ],
         "params": {},
@@ -215,7 +215,7 @@ git clone --recursive https://github.com/cyang019/dnpsoup.git
     "Magnet": {
       "b0": 9.4
     },
-    "Gyroton": {
+    "Gyrotron": {
       "em_frequency": 263.0e9
     },
     "Probe": {
