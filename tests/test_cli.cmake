@@ -73,3 +73,32 @@ file(READ "${result_file}" result_after)
 if(NOT "${result_after}" STREQUAL "${result_before}")
   message(FATAL_ERROR "Invalid input changed the previous result")
 endif()
+
+# FieldProfile: the sweep may be in "task details" (schema v2) or at the top level (v1).
+set(intensity_settings [=["task":"Intensity",]=])
+string(REPLACE "${intensity_settings}"
+  [=["task":"FieldProfile", "eulers":[{"alpha":0, "beta":0, "gamma":0}], "task details":{"fields":[9.33, 9.34]},]=]
+  fp_nested_config "${config}")
+string(REPLACE "${intensity_settings}"
+  [=["task":"FieldProfile", "eulers":[{"alpha":0, "beta":0, "gamma":0}], "fields":[9.33, 9.34],]=]
+  fp_flat_config "${config}")
+foreach(form IN ITEMS nested flat)
+  file(WRITE "${TEST_DIR}/fp_${form}.json" "${fp_${form}_config}")
+  execute_process(
+    COMMAND "${DNPSOUP_EXEC}" "${TEST_DIR}/fp_${form}.json" "${TEST_DIR}/fp_${form}.result"
+    WORKING_DIRECTORY "${TEST_DIR}"
+    RESULT_VARIABLE status
+    OUTPUT_VARIABLE output
+    ERROR_VARIABLE errors
+  )
+  if(NOT "${status}" STREQUAL "0")
+    message(FATAL_ERROR "FieldProfile (${form} sweep) failed (${status})\n${output}\n${errors}")
+  endif()
+  file(READ "${TEST_DIR}/fp_${form}.result" fp_${form}_result)
+endforeach()
+if(NOT fp_nested_result MATCHES "^# Field Profile:\n9\\.3[0-9]*,[^\n]+\n9\\.3[0-9]*,[^\n]+\n$")
+  message(FATAL_ERROR "Expected two field points, got [${fp_nested_result}]")
+endif()
+if(NOT "${fp_nested_result}" STREQUAL "${fp_flat_result}")
+  message(FATAL_ERROR "Nested and flat FieldProfile sweeps differ")
+endif()
