@@ -83,16 +83,34 @@ if(DNPSOUP_BUNDLE AND NOT USE_EMCC)
   install(TARGETS dnpsoup_exec dnpsoup_core matrix
     RUNTIME_DEPENDENCY_SET dnpsoup_runtime_deps
     RUNTIME DESTINATION .
-    LIBRARY DESTINATION .)
+    LIBRARY DESTINATION .
+    # Windows import libraries (.lib) are only for linking against the DLLs.
+    ARCHIVE DESTINATION lib EXCLUDE_FROM_ALL)
+  # Windows has no rpath: the folders holding DLLs such as libopenblas.dll
+  # must be named, e.g. -DDNPSOUP_BUNDLE_DLL_DIRS=<OpenBLAS>/bin.
+  set(DNPSOUP_BUNDLE_DLL_DIRS "" CACHE STRING "folders to search for the DLLs dnpsoup loads")
+  set(_dnpsoup_dll_dirs)
+  if(DNPSOUP_BUNDLE_DLL_DIRS)
+    set(_dnpsoup_dll_dirs DIRECTORIES ${DNPSOUP_BUNDLE_DLL_DIRS})
+  endif()
   # Leave out what every machine has: the C/C++ runtime and OS frameworks.
   install(RUNTIME_DEPENDENCY_SET dnpsoup_runtime_deps
     DESTINATION .
+    ${_dnpsoup_dll_dirs}
     PRE_EXCLUDE_REGEXES
       "^(lib)?(dnpsoup_core|matrix)[.]"
       "^ld-linux" "^linux-vdso" "^lib(c|m|dl|rt|pthread|util|resolv)[.]so"
       "^lib(stdc[+][+]|gcc_s)[.]so"
       "api-ms-" "ext-ms-"
     POST_EXCLUDE_REGEXES ${_dnpsoup_system_paths})
+  if(WIN32)
+    # The Visual C++ runtime (msvcp140.dll, vcruntime140*.dll) is not on every
+    # Windows machine, so ship it next to dnpsoup_exec.exe; the Universal CRT
+    # is part of Windows 10 and newer.
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
+    set(CMAKE_INSTALL_UCRT_LIBRARIES OFF)
+    include(InstallRequiredSystemLibraries)
+  endif()
   install(FILES LICENSE DESTINATION . RENAME LICENSE-dnpsoup.txt)
   install(FILES matrix/LICENSE DESTINATION . RENAME LICENSE-matrix.txt)
 endif()

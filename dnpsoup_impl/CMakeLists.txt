@@ -27,7 +27,7 @@ endif()
 
 if(MSVC)
   set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
-  target_compile_options(dnpsoup_core PUBLIC -Wall)
+  target_compile_options(dnpsoup_core PUBLIC /W3)
 else()
   target_compile_options(dnpsoup_core PUBLIC -Wall -Wextra -Wpedantic)
 endif()

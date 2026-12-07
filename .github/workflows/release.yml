@@ -2,8 +2,8 @@
 # a clean machine, and on a version tag (v<major>.<minor>.<patch>, matching
 # project(VERSION) in CMakeLists.txt) publishes them as GitHub Release assets.
 #
-# Each asset is dnpsoup-<version>-<os>-<arch>.tar.gz holding one folder with
-# dnpsoup_exec, the libraries it loads and the licenses; SHA256SUMS lists
+# Each asset is dnpsoup-<version>-<os>-<arch>.tar.gz (.zip on Windows) holding
+# one folder with dnpsoup_exec, the libraries it loads and the licenses; SHA256SUMS lists
 # their checksums. dnpsoup-gui and dnpsoup-python pin a version and download
 # these instead of building the engine.
 name: release
@@ -40,6 +40,12 @@ jobs:
             runner: ubuntu-latest
             # glibc 2.28: runs on RHEL/Rocky/Alma 8, Ubuntu 20.04 and newer
             container: quay.io/pypa/manylinux_2_28_x86_64
+          - platform: windows-x86_64
+            runner: windows-latest
+    env:
+      # OpenBLAS's own Windows build, with cblas.h, lapacke.h and an MSVC import library
+      OPENBLAS_VERSION: "0.3.34"
+      OPENBLAS_SHA256: e9cb6134541f36c27346d5fc5995652f060fba227cebbbabcbda5a5a44d7c76b
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,6 +63,40 @@ jobs:
       - name: Install build tools (macOS)
         if: runner.os == 'macOS'
         run: brew install ninja
+
+      - name: Set up MSVC (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          curl -fsSL -o openblas.zip \
+            "https://github.com/OpenMathLib/OpenBLAS/releases/download/v$OPENBLAS_VERSION/OpenBLAS-$OPENBLAS_VERSION-x64.zip"
+          echo "$OPENBLAS_SHA256  openblas.zip" | sha256sum -c
+          7z x -y -o"$RUNNER_TEMP/openblas" openblas.zip > /dev/null
+          root=$(cygpath -m "$RUNNER_TEMP/openblas")
+          find "$root" -maxdepth 3 | sort
+          cblas_dir=$(dirname "$(find "$root" -name cblas.h | head -1)")
+          lapacke_dir=$(dirname "$(find "$root" -name lapacke.h | head -1)")
+          import_lib=$(find "$root" -iname 'libopenblas.lib' | head -1)
+          dll_dir=$(dirname "$(find "$root" -iname 'libopenblas*.dll' | head -1)")
+          for found in "$cblas_dir/cblas.h" "$lapacke_dir/lapacke.h" "$import_lib" "$dll_dir"; do
+            if [[ ! -e "$found" ]]; then
+              echo "::error::OpenBLAS $OPENBLAS_VERSION has no $found"
+              exit 1
+            fi
+          done
+          # the build tree runs dnpsoup_exec.exe, which needs libopenblas.dll
+          cygpath -w "$dll_dir" >> "$GITHUB_PATH"
+          echo "OPENBLAS_LICENSE=$(find "$root" -maxdepth 2 -iname 'LICENSE*' | head -1)" >> "$GITHUB_ENV"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF \
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl \
+            -DDNPSOUP_BUNDLE=ON -DDNPSOUP_BUNDLE_DLL_DIRS="$dll_dir" \
+            -DBLAS_LIBRARIES="$import_lib" \
+            -DCBLAS_INCLUDE_DIRS="$cblas_dir" -DLAPACKE_INCLUDE_DIRS="$lapacke_dir"
 
       - name: Configure (Linux)
         if: runner.os == 'Linux'
@@ -84,22 +124,43 @@ jobs:
       - name: Build and bundle
         id: bundle
         run: |
-          cmake --build build --target dnpsoup_exec --parallel
-          version=$(./build/dnpsoup_cli/dnpsoup_exec --version | awk '{print $2}')
+          # compiler errors also become annotations, readable without the log
+          if ! cmake --build build --target dnpsoup_exec --parallel 2>&1 | tee build.log; then
+            grep -E '(error|Error)( [A-Z]+[0-9]+)?:' build.log | head -10 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          # MSVC builds put every binary in build/out
+          if [[ "$RUNNER_OS" == Windows ]]; then exe=build/out/dnpsoup_exec.exe; else exe=build/dnpsoup_cli/dnpsoup_exec; fi
+          if ! "$exe" --version > version.txt 2>&1; then
+            echo "::error::$exe --version failed ($?): $(cat version.txt) | $(ls "$(dirname "$exe")" | tr '\n' ' ') | PATH=$PATH"
+            exit 1
+          fi
+          version=$(tr -d '\r' < version.txt | awk '{print $2}')
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "::error::tag $GITHUB_REF_NAME does not match project version $version"
             exit 1
           fi
           name="dnpsoup-$version-${{ matrix.platform }}"
-          cmake --install build --prefix "dist/$name"
-          ls -l "dist/$name"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
+          if ! cmake --install build --prefix "dist/$name" 2>&1 | tee install.log; then
+            grep -A3 'CMake Error' install.log | head -12 | tr '\n' ' ' | sed 's/^/::error::/'; echo
+            exit 1
+          fi
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            if [[ -n "$OPENBLAS_LICENSE" ]]; then cp "$OPENBLAS_LICENSE" "dist/$name/LICENSE-OpenBLAS.txt"; fi
+            ls -l "dist/$name"
+            (cd dist && 7z a -tzip "$name.zip" "$name" > /dev/null)
+            echo "archive=dist/$name.zip" >> "$GITHUB_OUTPUT"
+          else
+            ls -l "dist/$name"
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+            echo "archive=dist/$name.tar.gz" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
-          path: dist/${{ steps.bundle.outputs.name }}.tar.gz
+          path: ${{ steps.bundle.outputs.archive }}
           if-no-files-found: error
 
   # On a release tag, sign the macOS bundles with the Developer ID and
@@ -192,6 +253,7 @@ jobs:
           - {platform: macos-x86_64, runner: macos-15-intel, label: macos-15-intel}
           - {platform: linux-x86_64, runner: ubuntu-latest, label: ubuntu-latest}
           - {platform: linux-x86_64, runner: ubuntu-latest, label: rockylinux-8, container: "rockylinux:8"}
+          - {platform: windows-x86_64, runner: windows-latest, label: windows-latest}
     steps:
       - name: Install test tools (Rocky Linux)
         if: matrix.container
@@ -207,9 +269,15 @@ jobs:
       - name: Run the bundle from a fresh folder
         run: |
           mkdir -p "$RUNNER_TEMP/engine"
-          tar -C "$RUNNER_TEMP/engine" -xzf dist/*.tar.gz
-          exe=$(ls "$RUNNER_TEMP"/engine/*/dnpsoup_exec)
-          if [[ "$RUNNER_OS" == Linux ]]; then ldd "$exe"; else otool -L "$exe"; codesign -dv "$exe" 2>&1 | grep -E 'Authority|TeamIdentifier|Signature' || true; fi
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            7z x -y -o"$RUNNER_TEMP/engine" dist/*.zip > /dev/null
+            exe=$(ls "$RUNNER_TEMP"/engine/*/dnpsoup_exec.exe)
+            ls -l "$(dirname "$exe")"
+          else
+            tar -C "$RUNNER_TEMP/engine" -xzf dist/*.tar.gz
+            exe=$(ls "$RUNNER_TEMP"/engine/*/dnpsoup_exec)
+          fi
+          if [[ "$RUNNER_OS" == Linux ]]; then ldd "$exe"; elif [[ "$RUNNER_OS" == macOS ]]; then otool -L "$exe"; codesign -dv "$exe" 2>&1 | grep -E 'Authority|TeamIdentifier|Signature' || true; fi
           "$exe" --version
           cmake "-DDNPSOUP_EXEC=$exe" "-DTEST_DIR=$RUNNER_TEMP/smoke" -P tests/test_cli.cmake
 
@@ -229,7 +297,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum *.tar.gz > SHA256SUMS
+          sha256sum *.tar.gz *.zip > SHA256SUMS
           cat SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" *.tar.gz SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" *.tar.gz *.zip SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --title "dnpsoup $GITHUB_REF_NAME" --generate-notes
