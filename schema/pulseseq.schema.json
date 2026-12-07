@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cyang019/dnpsoup-python/schema/v2/pulseseq.schema.json",
+  "title": "DNPSOUP pulse sequence",
+  "description": "Radiation components, sections and their order.",
+  "x-dnpsoup-schema-version": "2.1.0",
+  "$defs": {
+    "Channel": {
+      "additionalProperties": false,
+      "description": "Radiation on one spin channel: nutation ``frequency`` (Hz, i.e. gamma*B1),\n``phase`` (degrees) and carrier ``offset`` (Hz).",
+      "properties": {
+        "frequency": {
+          "title": "Frequency",
+          "type": "number"
+        },
+        "phase": {
+          "title": "Phase",
+          "type": "number"
+        },
+        "offset": {
+          "default": 0.0,
+          "description": "Hz; null is read as 0",
+          "title": "Offset",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frequency",
+        "phase"
+      ],
+      "title": "Channel",
+      "type": "object"
+    },
+    "ChirpSection": {
+      "additionalProperties": false,
+      "description": "Linear frequency sweep of ``span`` Hz on one component.",
+      "properties": {
+        "size": {
+          "description": "Number of increments (Pulse/Chirp/Delay) or repetitions (Section)",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "type": {
+          "enum": [
+            "Chirp",
+            "chirp"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        },
+        "span": {
+          "title": "Span",
+          "type": "number"
+        },
+        "spin type": {
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Spin Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "size",
+        "type",
+        "names",
+        "span",
+        "spin type"
+      ],
+      "title": "ChirpSection",
+      "type": "object"
+    },
+    "DelaySection": {
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "description": "Number of increments (Pulse/Chirp/Delay) or repetitions (Section)",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "type": {
+          "enum": [
+            "Delay",
+            "delay"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 0,
+          "title": "Names",
+          "type": "array"
+        }
+      },
+      "required": [
+        "size",
+        "type"
+      ],
+      "title": "DelaySection",
+      "type": "object"
+    },
+    "Phase0": {
+      "additionalProperties": false,
+      "properties": {
+        "reset": {
+          "default": false,
+          "title": "Reset",
+          "type": "boolean"
+        },
+        "seed": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "title": "Phase0",
+      "type": "object"
+    },
+    "PulseSection": {
+      "additionalProperties": false,
+      "description": "Apply one component for ``size`` increments.",
+      "properties": {
+        "size": {
+          "description": "Number of increments (Pulse/Chirp/Delay) or repetitions (Section)",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "type": {
+          "enum": [
+            "Pulse",
+            "pulse"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "names": {
+          "description": "Exactly one component name",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        }
+      },
+      "required": [
+        "size",
+        "type",
+        "names"
+      ],
+      "title": "PulseSection",
+      "type": "object"
+    },
+    "SectionGroup": {
+      "additionalProperties": false,
+      "description": "Repeat the named child sections ``size`` times, in order.",
+      "properties": {
+        "size": {
+          "description": "Number of increments (Pulse/Chirp/Delay) or repetitions (Section)",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "type": {
+          "enum": [
+            "Section",
+            "section"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "names": {
+          "description": "Child section names",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        },
+        "phase0": {
+          "$ref": "#/$defs/Phase0"
+        }
+      },
+      "required": [
+        "size",
+        "type",
+        "names"
+      ],
+      "title": "SectionGroup",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "sequence"
+      ]
+    },
+    {
+      "maxProperties": 0
+    }
+  ],
+  "properties": {
+    "name": {
+      "description": "Display name; ignored by the engine",
+      "title": "Name",
+      "type": "string"
+    },
+    "increment": {
+      "default": 1e-09,
+      "description": "Time step of one size unit, in seconds",
+      "exclusiveMinimum": 0,
+      "title": "Increment",
+      "type": "number"
+    },
+    "components": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "$ref": "#/$defs/Channel"
+        },
+        "propertyNames": {
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ]
+        },
+        "type": "object",
+        "minProperties": 1
+      },
+      "title": "Components",
+      "type": "object"
+    },
+    "sections": {
+      "additionalProperties": {
+        "discriminator": {
+          "mapping": {
+            "Chirp": "#/$defs/ChirpSection",
+            "Delay": "#/$defs/DelaySection",
+            "Pulse": "#/$defs/PulseSection",
+            "Section": "#/$defs/SectionGroup",
+            "chirp": "#/$defs/ChirpSection",
+            "delay": "#/$defs/DelaySection",
+            "pulse": "#/$defs/PulseSection",
+            "section": "#/$defs/SectionGroup"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/PulseSection"
+          },
+          {
+            "$ref": "#/$defs/ChirpSection"
+          },
+          {
+            "$ref": "#/$defs/DelaySection"
+          },
+          {
+            "$ref": "#/$defs/SectionGroup"
+          }
+        ]
+      },
+      "title": "Sections",
+      "type": "object"
+    },
+    "sequence": {
+      "description": "Top-level section names, run in order",
+      "items": {
+        "type": "string"
+      },
+      "title": "Sequence",
+      "type": "array"
+    }
+  },
+  "type": "object"
+}

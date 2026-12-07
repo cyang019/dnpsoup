@@ -1,0 +1,2936 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cyang019/dnpsoup-python/schema/v2/dnpsoup-input.schema.json",
+  "title": "DNPSOUP input",
+  "description": "Complete input for dnpsoup_exec: spin system, pulse sequence and settings.",
+  "x-dnpsoup-schema-version": "2.1.0",
+  "$defs": {
+    "BuildUpDetails": {
+      "additionalProperties": false,
+      "properties": {
+        "sampling_step_size": {
+          "default": 1,
+          "description": "Record every n-th point of the build-up curve",
+          "minimum": 1,
+          "title": "Sampling Step Size",
+          "type": "integer"
+        }
+      },
+      "title": "BuildUpDetails",
+      "type": "object"
+    },
+    "BuildUpSettings": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "Magnet",
+              "b0"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "Gyrotron",
+              "em_frequency"
+            ]
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Magnet"
+              ]
+            },
+            {
+              "required": [
+                "b0"
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Gyrotron"
+              ]
+            },
+            {
+              "required": [
+                "em_frequency"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "acq": {
+          "description": "Spin type whose polarization is reported",
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Acq",
+          "type": "string"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Sample orientation (rad)"
+        },
+        "ncores": {
+          "minimum": 1,
+          "title": "Ncores",
+          "type": "integer"
+        },
+        "Magnet": {
+          "$ref": "#/$defs/Magnet"
+        },
+        "b0": {
+          "description": "Static field in tesla; same as Magnet.b0",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        },
+        "Gyrotron": {
+          "$ref": "#/$defs/Gyrotron"
+        },
+        "em_frequency": {
+          "description": "Microwave frequency in Hz; same as Gyrotron.em_frequency",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        },
+        "Probe": {
+          "$ref": "#/$defs/Probe"
+        },
+        "euler_scheme": {
+          "$ref": "#/$defs/EulerScheme"
+        },
+        "eulers": {
+          "description": "Explicit powder orientations",
+          "items": {
+            "$ref": "#/$defs/Euler"
+          },
+          "title": "Eulers",
+          "type": "array"
+        },
+        "averaging_scheme": {
+          "description": "'simple': unweighted mean over orientations",
+          "enum": [
+            "simple",
+            "Simple",
+            "SIMPLE"
+          ],
+          "title": "Averaging Scheme",
+          "type": "string"
+        },
+        "task details": {
+          "$ref": "#/$defs/BuildUpDetails"
+        },
+        "task": {
+          "const": "BuildUp",
+          "title": "Task",
+          "type": "string"
+        }
+      },
+      "required": [
+        "acq",
+        "Probe",
+        "task"
+      ],
+      "title": "BuildUpSettings",
+      "type": "object"
+    },
+    "Channel": {
+      "additionalProperties": false,
+      "description": "Radiation on one spin channel: nutation ``frequency`` (Hz, i.e. gamma*B1),\n``phase`` (degrees) and carrier ``offset`` (Hz).",
+      "properties": {
+        "frequency": {
+          "title": "Frequency",
+          "type": "number"
+        },
+        "phase": {
+          "title": "Phase",
+          "type": "number"
+        },
+        "offset": {
+          "default": 0.0,
+          "description": "Hz; null is read as 0",
+          "title": "Offset",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frequency",
+        "phase"
+      ],
+      "title": "Channel",
+      "type": "object"
+    },
+    "ChirpSection": {
+      "additionalProperties": false,
+      "description": "Linear frequency sweep of ``span`` Hz on one component.",
+      "properties": {
+        "size": {
+          "description": "Number of increments (Pulse/Chirp/Delay) or repetitions (Section)",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "type": {
+          "enum": [
+            "Chirp",
+            "chirp"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        },
+        "span": {
+          "title": "Span",
+          "type": "number"
+        },
+        "spin type": {
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Spin Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "size",
+        "type",
+        "names",
+        "span",
+        "spin type"
+      ],
+      "title": "ChirpSection",
+      "type": "object"
+    },
+    "CsaInteraction": {
+      "additionalProperties": false,
+      "description": "Nuclear chemical-shift anisotropy (principal values in ppm).",
+      "properties": {
+        "id": {
+          "description": "Label for referring to this interaction; the engine does not read it",
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "const": "csa",
+          "title": "Name",
+          "type": "string"
+        },
+        "entries": {
+          "$ref": "#/$defs/TensorEntries"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
+      ],
+      "title": "CsaInteraction",
+      "type": "object"
+    },
+    "CustomRelaxation": {
+      "additionalProperties": false,
+      "description": "Extra relaxation channel: sum of ``operator`` terms with time constant ``t`` (s).",
+      "properties": {
+        "operator": {
+          "items": {
+            "$ref": "#/$defs/RelaxationOperator"
+          },
+          "minItems": 1,
+          "title": "Operator",
+          "type": "array"
+        },
+        "t": {
+          "exclusiveMinimum": 0,
+          "title": "T",
+          "type": "number"
+        },
+        "scale": {
+          "title": "Scale",
+          "type": "number"
+        }
+      },
+      "required": [
+        "operator",
+        "t"
+      ],
+      "title": "CustomRelaxation",
+      "type": "object"
+    },
+    "DelaySection": {
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "description": "Number of increments (Pulse/Chirp/Delay) or repetitions (Section)",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "type": {
+          "enum": [
+            "Delay",
+            "delay"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 0,
+          "title": "Names",
+          "type": "array"
+        }
+      },
+      "required": [
+        "size",
+        "type"
+      ],
+      "title": "DelaySection",
+      "type": "object"
+    },
+    "DipolarInteraction": {
+      "additionalProperties": false,
+      "description": "Through-space dipolar coupling computed from spin coordinates.\n\n``hyperfine`` (electron-nucleus), ``dipole`` and ``throughspace`` are all\ncomputed the same way by the engine; the name documents intent.",
+      "properties": {
+        "id": {
+          "description": "Label for referring to this interaction; the engine does not read it",
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "enum": [
+            "dipole",
+            "hyperfine",
+            "throughspace"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "entries": {
+          "$ref": "#/$defs/TwoSpinEntries"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
+      ],
+      "title": "DipolarInteraction",
+      "type": "object"
+    },
+    "EigenValuesSettings": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "Magnet",
+              "b0"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "Gyrotron",
+              "em_frequency"
+            ]
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Magnet"
+              ]
+            },
+            {
+              "required": [
+                "b0"
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Gyrotron"
+              ]
+            },
+            {
+              "required": [
+                "em_frequency"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "acq": {
+          "description": "Spin type whose polarization is reported",
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Acq",
+          "type": "string"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Sample orientation (rad)"
+        },
+        "ncores": {
+          "minimum": 1,
+          "title": "Ncores",
+          "type": "integer"
+        },
+        "Magnet": {
+          "$ref": "#/$defs/Magnet"
+        },
+        "b0": {
+          "description": "Static field in tesla; same as Magnet.b0",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        },
+        "Gyrotron": {
+          "$ref": "#/$defs/Gyrotron"
+        },
+        "em_frequency": {
+          "description": "Microwave frequency in Hz; same as Gyrotron.em_frequency",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        },
+        "Probe": {
+          "$ref": "#/$defs/Probe"
+        },
+        "euler_scheme": {
+          "$ref": "#/$defs/EulerScheme"
+        },
+        "eulers": {
+          "description": "Explicit powder orientations",
+          "items": {
+            "$ref": "#/$defs/Euler"
+          },
+          "title": "Eulers",
+          "type": "array"
+        },
+        "averaging_scheme": {
+          "description": "'simple': unweighted mean over orientations",
+          "enum": [
+            "simple",
+            "Simple",
+            "SIMPLE"
+          ],
+          "title": "Averaging Scheme",
+          "type": "string"
+        },
+        "task": {
+          "const": "EigenValues",
+          "title": "Task",
+          "type": "string"
+        }
+      },
+      "required": [
+        "acq",
+        "Probe",
+        "task"
+      ],
+      "title": "EigenValuesSettings",
+      "type": "object"
+    },
+    "Euler": {
+      "additionalProperties": false,
+      "description": "ZYZ Euler angles in **radians**.",
+      "properties": {
+        "alpha": {
+          "default": 0.0,
+          "title": "Alpha",
+          "type": "number"
+        },
+        "beta": {
+          "default": 0.0,
+          "title": "Beta",
+          "type": "number"
+        },
+        "gamma": {
+          "default": 0.0,
+          "title": "Gamma",
+          "type": "number"
+        }
+      },
+      "title": "Euler",
+      "type": "object"
+    },
+    "EulerScheme": {
+      "additionalProperties": false,
+      "dependentRequired": {
+        "gamma_cnt": [
+          "sphere"
+        ]
+      },
+      "description": "ZCW powder averaging.",
+      "properties": {
+        "zcw": {
+          "description": "ZCW set index (larger = more orientations)",
+          "minimum": 0,
+          "title": "Zcw",
+          "type": "integer"
+        },
+        "sphere": {
+          "description": "0 full sphere, 1 hemisphere, 2 octant",
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "title": "Sphere",
+          "type": "integer"
+        },
+        "gamma_cnt": {
+          "description": "Gamma angles per (alpha, beta); needs `sphere`",
+          "minimum": 1,
+          "title": "Gamma Cnt",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zcw"
+      ],
+      "title": "EulerScheme",
+      "type": "object"
+    },
+    "FieldProfileDetails": {
+      "additionalProperties": false,
+      "description": "The sweep of a field profile: the field (``fields``/``field range``) or the\nmicrowave frequency (``emrs``/``emr range``). Exactly one is allowed.",
+      "oneOf": [
+        {
+          "required": [
+            "fields"
+          ]
+        },
+        {
+          "required": [
+            "field range"
+          ]
+        },
+        {
+          "required": [
+            "emrs"
+          ]
+        },
+        {
+          "required": [
+            "emr range"
+          ]
+        }
+      ],
+      "properties": {
+        "fields": {
+          "description": "Fields in T",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "field range": {
+          "$ref": "#/$defs/Range"
+        },
+        "emrs": {
+          "description": "Frequencies in Hz",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "title": "Emrs",
+          "type": "array"
+        },
+        "emr range": {
+          "$ref": "#/$defs/Range"
+        }
+      },
+      "title": "FieldProfileDetails",
+      "type": "object"
+    },
+    "FieldProfileSettings": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "Magnet",
+              "b0"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "Gyrotron",
+              "em_frequency"
+            ]
+          }
+        },
+        {
+          "oneOf": [
+            {
+              "not": {
+                "required": [
+                  "eulers"
+                ]
+              },
+              "required": [
+                "euler_scheme"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "euler_scheme"
+                ]
+              },
+              "properties": {
+                "eulers": {
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "eulers"
+              ]
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "fields"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "field range"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "emrs"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "emr range"
+                    ]
+                  }
+                ]
+              },
+              "required": [
+                "task details"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "task details"
+                ]
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "fields"
+                  ]
+                },
+                {
+                  "required": [
+                    "field range"
+                  ]
+                },
+                {
+                  "required": [
+                    "emrs"
+                  ]
+                },
+                {
+                  "required": [
+                    "emr range"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "else": {
+            "anyOf": [
+              {
+                "required": [
+                  "Magnet"
+                ]
+              },
+              {
+                "required": [
+                  "b0"
+                ]
+              }
+            ]
+          },
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "fields"
+                ]
+              },
+              {
+                "required": [
+                  "field range"
+                ]
+              },
+              {
+                "properties": {
+                  "task details": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "fields"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "field range"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "task details"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": [
+                  "Gyrotron"
+                ]
+              },
+              {
+                "required": [
+                  "em_frequency"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "description": "Field profile. The sweep goes in ``task details`` (:class:`FieldProfileDetails`)\nor, as in files written before schema v2, at the top level; not in both.\nA field sweep needs ``Gyrotron``, a frequency sweep needs ``Magnet``.",
+      "properties": {
+        "acq": {
+          "description": "Spin type whose polarization is reported",
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Acq",
+          "type": "string"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Sample orientation (rad)"
+        },
+        "ncores": {
+          "minimum": 1,
+          "title": "Ncores",
+          "type": "integer"
+        },
+        "Magnet": {
+          "$ref": "#/$defs/Magnet"
+        },
+        "b0": {
+          "description": "Static field in tesla; same as Magnet.b0",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        },
+        "Gyrotron": {
+          "$ref": "#/$defs/Gyrotron"
+        },
+        "em_frequency": {
+          "description": "Microwave frequency in Hz; same as Gyrotron.em_frequency",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        },
+        "Probe": {
+          "$ref": "#/$defs/Probe"
+        },
+        "euler_scheme": {
+          "$ref": "#/$defs/EulerScheme"
+        },
+        "eulers": {
+          "description": "Explicit powder orientations",
+          "items": {
+            "$ref": "#/$defs/Euler"
+          },
+          "title": "Eulers",
+          "type": "array"
+        },
+        "averaging_scheme": {
+          "description": "'simple': unweighted mean over orientations",
+          "enum": [
+            "simple",
+            "Simple",
+            "SIMPLE"
+          ],
+          "title": "Averaging Scheme",
+          "type": "string"
+        },
+        "task": {
+          "const": "FieldProfile",
+          "title": "Task",
+          "type": "string"
+        },
+        "task details": {
+          "$ref": "#/$defs/FieldProfileDetails"
+        },
+        "fields": {
+          "description": "Fields in T",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "field range": {
+          "$ref": "#/$defs/Range"
+        },
+        "emrs": {
+          "description": "Frequencies in Hz",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "title": "Emrs",
+          "type": "array"
+        },
+        "emr range": {
+          "$ref": "#/$defs/Range"
+        }
+      },
+      "required": [
+        "acq",
+        "Probe",
+        "task"
+      ],
+      "title": "FieldProfileSettings",
+      "type": "object"
+    },
+    "Gyrotron": {
+      "additionalProperties": false,
+      "properties": {
+        "em_frequency": {
+          "description": "Microwave frequency in Hz",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        }
+      },
+      "required": [
+        "em_frequency"
+      ],
+      "title": "Gyrotron",
+      "type": "object"
+    },
+    "IntensitySettings": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "Magnet",
+              "b0"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "Gyrotron",
+              "em_frequency"
+            ]
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Magnet"
+              ]
+            },
+            {
+              "required": [
+                "b0"
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Gyrotron"
+              ]
+            },
+            {
+              "required": [
+                "em_frequency"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "acq": {
+          "description": "Spin type whose polarization is reported",
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Acq",
+          "type": "string"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Sample orientation (rad)"
+        },
+        "ncores": {
+          "minimum": 1,
+          "title": "Ncores",
+          "type": "integer"
+        },
+        "Magnet": {
+          "$ref": "#/$defs/Magnet"
+        },
+        "b0": {
+          "description": "Static field in tesla; same as Magnet.b0",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        },
+        "Gyrotron": {
+          "$ref": "#/$defs/Gyrotron"
+        },
+        "em_frequency": {
+          "description": "Microwave frequency in Hz; same as Gyrotron.em_frequency",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        },
+        "Probe": {
+          "$ref": "#/$defs/Probe"
+        },
+        "euler_scheme": {
+          "$ref": "#/$defs/EulerScheme"
+        },
+        "eulers": {
+          "description": "Explicit powder orientations",
+          "items": {
+            "$ref": "#/$defs/Euler"
+          },
+          "title": "Eulers",
+          "type": "array"
+        },
+        "averaging_scheme": {
+          "description": "'simple': unweighted mean over orientations",
+          "enum": [
+            "simple",
+            "Simple",
+            "SIMPLE"
+          ],
+          "title": "Averaging Scheme",
+          "type": "string"
+        },
+        "task": {
+          "const": "Intensity",
+          "title": "Task",
+          "type": "string"
+        }
+      },
+      "required": [
+        "acq",
+        "Probe",
+        "task"
+      ],
+      "title": "IntensitySettings",
+      "type": "object"
+    },
+    "Magnet": {
+      "additionalProperties": false,
+      "properties": {
+        "b0": {
+          "description": "Static field in tesla",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        }
+      },
+      "required": [
+        "b0"
+      ],
+      "title": "Magnet",
+      "type": "object"
+    },
+    "Phase0": {
+      "additionalProperties": false,
+      "properties": {
+        "reset": {
+          "default": false,
+          "title": "Reset",
+          "type": "boolean"
+        },
+        "seed": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "title": "Phase0",
+      "type": "object"
+    },
+    "PowderBuildUpEnhancementSettings": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "Magnet",
+              "b0"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "Gyrotron",
+              "em_frequency"
+            ]
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Magnet"
+              ]
+            },
+            {
+              "required": [
+                "b0"
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Gyrotron"
+              ]
+            },
+            {
+              "required": [
+                "em_frequency"
+              ]
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "not": {
+                "required": [
+                  "eulers"
+                ]
+              },
+              "required": [
+                "euler_scheme"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "euler_scheme"
+                ]
+              },
+              "properties": {
+                "eulers": {
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "eulers"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "acq": {
+          "description": "Spin type whose polarization is reported",
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Acq",
+          "type": "string"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Sample orientation (rad)"
+        },
+        "ncores": {
+          "minimum": 1,
+          "title": "Ncores",
+          "type": "integer"
+        },
+        "Magnet": {
+          "$ref": "#/$defs/Magnet"
+        },
+        "b0": {
+          "description": "Static field in tesla; same as Magnet.b0",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        },
+        "Gyrotron": {
+          "$ref": "#/$defs/Gyrotron"
+        },
+        "em_frequency": {
+          "description": "Microwave frequency in Hz; same as Gyrotron.em_frequency",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        },
+        "Probe": {
+          "$ref": "#/$defs/Probe"
+        },
+        "euler_scheme": {
+          "$ref": "#/$defs/EulerScheme"
+        },
+        "eulers": {
+          "description": "Explicit powder orientations",
+          "items": {
+            "$ref": "#/$defs/Euler"
+          },
+          "title": "Eulers",
+          "type": "array"
+        },
+        "averaging_scheme": {
+          "description": "'simple': unweighted mean over orientations",
+          "enum": [
+            "simple",
+            "Simple",
+            "SIMPLE"
+          ],
+          "title": "Averaging Scheme",
+          "type": "string"
+        },
+        "task details": {
+          "$ref": "#/$defs/BuildUpDetails"
+        },
+        "task": {
+          "const": "PowderBuildUpEnhancement",
+          "title": "Task",
+          "type": "string"
+        }
+      },
+      "required": [
+        "acq",
+        "Probe",
+        "task"
+      ],
+      "title": "PowderBuildUpEnhancementSettings",
+      "type": "object"
+    },
+    "PowderBuildUpSettings": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "Magnet",
+              "b0"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "Gyrotron",
+              "em_frequency"
+            ]
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Magnet"
+              ]
+            },
+            {
+              "required": [
+                "b0"
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Gyrotron"
+              ]
+            },
+            {
+              "required": [
+                "em_frequency"
+              ]
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "not": {
+                "required": [
+                  "eulers"
+                ]
+              },
+              "required": [
+                "euler_scheme"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "euler_scheme"
+                ]
+              },
+              "properties": {
+                "eulers": {
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "eulers"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "acq": {
+          "description": "Spin type whose polarization is reported",
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Acq",
+          "type": "string"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Sample orientation (rad)"
+        },
+        "ncores": {
+          "minimum": 1,
+          "title": "Ncores",
+          "type": "integer"
+        },
+        "Magnet": {
+          "$ref": "#/$defs/Magnet"
+        },
+        "b0": {
+          "description": "Static field in tesla; same as Magnet.b0",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        },
+        "Gyrotron": {
+          "$ref": "#/$defs/Gyrotron"
+        },
+        "em_frequency": {
+          "description": "Microwave frequency in Hz; same as Gyrotron.em_frequency",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        },
+        "Probe": {
+          "$ref": "#/$defs/Probe"
+        },
+        "euler_scheme": {
+          "$ref": "#/$defs/EulerScheme"
+        },
+        "eulers": {
+          "description": "Explicit powder orientations",
+          "items": {
+            "$ref": "#/$defs/Euler"
+          },
+          "title": "Eulers",
+          "type": "array"
+        },
+        "averaging_scheme": {
+          "description": "'simple': unweighted mean over orientations",
+          "enum": [
+            "simple",
+            "Simple",
+            "SIMPLE"
+          ],
+          "title": "Averaging Scheme",
+          "type": "string"
+        },
+        "task details": {
+          "$ref": "#/$defs/BuildUpDetails"
+        },
+        "task": {
+          "const": "PowderBuildUp",
+          "title": "Task",
+          "type": "string"
+        }
+      },
+      "required": [
+        "acq",
+        "Probe",
+        "task"
+      ],
+      "title": "PowderBuildUpSettings",
+      "type": "object"
+    },
+    "PowderIntensitySettings": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "Magnet",
+              "b0"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "Gyrotron",
+              "em_frequency"
+            ]
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Magnet"
+              ]
+            },
+            {
+              "required": [
+                "b0"
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Gyrotron"
+              ]
+            },
+            {
+              "required": [
+                "em_frequency"
+              ]
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "not": {
+                "required": [
+                  "eulers"
+                ]
+              },
+              "required": [
+                "euler_scheme"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "euler_scheme"
+                ]
+              },
+              "properties": {
+                "eulers": {
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "eulers"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "acq": {
+          "description": "Spin type whose polarization is reported",
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Acq",
+          "type": "string"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Sample orientation (rad)"
+        },
+        "ncores": {
+          "minimum": 1,
+          "title": "Ncores",
+          "type": "integer"
+        },
+        "Magnet": {
+          "$ref": "#/$defs/Magnet"
+        },
+        "b0": {
+          "description": "Static field in tesla; same as Magnet.b0",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        },
+        "Gyrotron": {
+          "$ref": "#/$defs/Gyrotron"
+        },
+        "em_frequency": {
+          "description": "Microwave frequency in Hz; same as Gyrotron.em_frequency",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        },
+        "Probe": {
+          "$ref": "#/$defs/Probe"
+        },
+        "euler_scheme": {
+          "$ref": "#/$defs/EulerScheme"
+        },
+        "eulers": {
+          "description": "Explicit powder orientations",
+          "items": {
+            "$ref": "#/$defs/Euler"
+          },
+          "title": "Eulers",
+          "type": "array"
+        },
+        "averaging_scheme": {
+          "description": "'simple': unweighted mean over orientations",
+          "enum": [
+            "simple",
+            "Simple",
+            "SIMPLE"
+          ],
+          "title": "Averaging Scheme",
+          "type": "string"
+        },
+        "task": {
+          "const": "PowderIntensity",
+          "title": "Task",
+          "type": "string"
+        }
+      },
+      "required": [
+        "acq",
+        "Probe",
+        "task"
+      ],
+      "title": "PowderIntensitySettings",
+      "type": "object"
+    },
+    "Probe": {
+      "additionalProperties": false,
+      "properties": {
+        "mas_frequency": {
+          "default": 0.0,
+          "description": "Magic-angle spinning rate in Hz (0 = static)",
+          "minimum": 0,
+          "title": "Mas Frequency",
+          "type": "number"
+        },
+        "temperature": {
+          "default": 100.0,
+          "description": "Kelvin",
+          "exclusiveMinimum": 0,
+          "title": "Temperature",
+          "type": "number"
+        },
+        "mas_increment": {
+          "description": "Probe time step in seconds; engine picks one if unset",
+          "title": "Mas Increment",
+          "type": "number"
+        },
+        "magic_angle": {
+          "description": "Rotor angle beta in radians (default: the magic angle)",
+          "title": "Magic Angle",
+          "type": "number"
+        }
+      },
+      "title": "Probe",
+      "type": "object"
+    },
+    "PulseSection": {
+      "additionalProperties": false,
+      "description": "Apply one component for ``size`` increments.",
+      "properties": {
+        "size": {
+          "description": "Number of increments (Pulse/Chirp/Delay) or repetitions (Section)",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "type": {
+          "enum": [
+            "Pulse",
+            "pulse"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "names": {
+          "description": "Exactly one component name",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        }
+      },
+      "required": [
+        "size",
+        "type",
+        "names"
+      ],
+      "title": "PulseSection",
+      "type": "object"
+    },
+    "PulseSequence": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "sequence"
+          ]
+        },
+        {
+          "maxProperties": 0
+        }
+      ],
+      "properties": {
+        "name": {
+          "description": "Display name; ignored by the engine",
+          "title": "Name",
+          "type": "string"
+        },
+        "increment": {
+          "default": 1e-09,
+          "description": "Time step of one size unit, in seconds",
+          "exclusiveMinimum": 0,
+          "title": "Increment",
+          "type": "number"
+        },
+        "components": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Channel"
+            },
+            "propertyNames": {
+              "enum": [
+                "e",
+                "E",
+                "H",
+                "H1",
+                "h",
+                "h1",
+                "D",
+                "D1",
+                "d",
+                "d1",
+                "C13",
+                "c13",
+                "N14",
+                "n14",
+                "N15",
+                "n15",
+                "O17",
+                "o17",
+                "BulkH",
+                "HBulk"
+              ]
+            },
+            "type": "object",
+            "minProperties": 1
+          },
+          "title": "Components",
+          "type": "object"
+        },
+        "sections": {
+          "additionalProperties": {
+            "discriminator": {
+              "mapping": {
+                "Chirp": "#/$defs/ChirpSection",
+                "Delay": "#/$defs/DelaySection",
+                "Pulse": "#/$defs/PulseSection",
+                "Section": "#/$defs/SectionGroup",
+                "chirp": "#/$defs/ChirpSection",
+                "delay": "#/$defs/DelaySection",
+                "pulse": "#/$defs/PulseSection",
+                "section": "#/$defs/SectionGroup"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/PulseSection"
+              },
+              {
+                "$ref": "#/$defs/ChirpSection"
+              },
+              {
+                "$ref": "#/$defs/DelaySection"
+              },
+              {
+                "$ref": "#/$defs/SectionGroup"
+              }
+            ]
+          },
+          "title": "Sections",
+          "type": "object"
+        },
+        "sequence": {
+          "description": "Top-level section names, run in order",
+          "items": {
+            "type": "string"
+          },
+          "title": "Sequence",
+          "type": "array"
+        }
+      },
+      "title": "PulseSequence",
+      "type": "object"
+    },
+    "Range": {
+      "additionalProperties": false,
+      "description": "Field-profile or scan range. The task determines how it is sampled.",
+      "properties": {
+        "begin": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Begin"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "End"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Step"
+        }
+      },
+      "required": [
+        "begin",
+        "end",
+        "step"
+      ],
+      "title": "Range",
+      "type": "object"
+    },
+    "RelaxationOperator": {
+      "additionalProperties": false,
+      "description": "Product operator ``scale * term1 * term2 * ...``.",
+      "properties": {
+        "scale": {
+          "title": "Scale",
+          "type": "number"
+        },
+        "terms": {
+          "items": {
+            "$ref": "#/$defs/RelaxationTerm"
+          },
+          "minItems": 1,
+          "title": "Terms",
+          "type": "array"
+        }
+      },
+      "required": [
+        "scale",
+        "terms"
+      ],
+      "title": "RelaxationOperator",
+      "type": "object"
+    },
+    "RelaxationTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "type": {
+          "enum": [
+            "+",
+            "-",
+            "x",
+            "y",
+            "z",
+            "i"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "RelaxationTerm",
+      "type": "object"
+    },
+    "ScalarEntries": {
+      "additionalProperties": false,
+      "properties": {
+        "id1": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id1",
+          "type": "integer"
+        },
+        "id2": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id2",
+          "type": "integer"
+        },
+        "value": {
+          "description": "J coupling in Hz",
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id1",
+        "id2",
+        "value"
+      ],
+      "title": "ScalarEntries",
+      "type": "object"
+    },
+    "ScalarInteraction": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Label for referring to this interaction; the engine does not read it",
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "const": "scalar",
+          "title": "Name",
+          "type": "string"
+        },
+        "entries": {
+          "$ref": "#/$defs/ScalarEntries"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
+      ],
+      "title": "ScalarInteraction",
+      "type": "object"
+    },
+    "Scan1dDetails": {
+      "additionalProperties": false,
+      "description": "``name`` is a component (GammaB1, EmrPhase) or a section (EmrLength).",
+      "properties": {
+        "type": {
+          "enum": [
+            "GammaB1",
+            "GammaB1Type",
+            "EmrGammaB1",
+            "EmrGammaB1Type",
+            "EMRGammaB1",
+            "EMRGammaB1Type",
+            "gamma-b1",
+            "gamma-b1-type",
+            "emr-gamma-b1",
+            "emr-gamma-b1-type",
+            "EmrPhase",
+            "EmrPhaseType",
+            "EMRPhase",
+            "EMRPhaseType",
+            "emr-phase",
+            "emr-phase-type",
+            "EmrLength",
+            "EmrLengthType",
+            "EMRLength",
+            "EMRLengthType",
+            "emr-length",
+            "emr-length-type"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "spin": {
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Spin",
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/Range"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "range"
+      ],
+      "title": "Scan1dDetails",
+      "type": "object"
+    },
+    "Scan1dSettings": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "Magnet",
+              "b0"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "Gyrotron",
+              "em_frequency"
+            ]
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Magnet"
+              ]
+            },
+            {
+              "required": [
+                "b0"
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Gyrotron"
+              ]
+            },
+            {
+              "required": [
+                "em_frequency"
+              ]
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "not": {
+                "required": [
+                  "eulers"
+                ]
+              },
+              "required": [
+                "euler_scheme"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "euler_scheme"
+                ]
+              },
+              "properties": {
+                "eulers": {
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "eulers"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "acq": {
+          "description": "Spin type whose polarization is reported",
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Acq",
+          "type": "string"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Sample orientation (rad)"
+        },
+        "ncores": {
+          "minimum": 1,
+          "title": "Ncores",
+          "type": "integer"
+        },
+        "Magnet": {
+          "$ref": "#/$defs/Magnet"
+        },
+        "b0": {
+          "description": "Static field in tesla; same as Magnet.b0",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        },
+        "Gyrotron": {
+          "$ref": "#/$defs/Gyrotron"
+        },
+        "em_frequency": {
+          "description": "Microwave frequency in Hz; same as Gyrotron.em_frequency",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        },
+        "Probe": {
+          "$ref": "#/$defs/Probe"
+        },
+        "euler_scheme": {
+          "$ref": "#/$defs/EulerScheme"
+        },
+        "eulers": {
+          "description": "Explicit powder orientations",
+          "items": {
+            "$ref": "#/$defs/Euler"
+          },
+          "title": "Eulers",
+          "type": "array"
+        },
+        "averaging_scheme": {
+          "description": "'simple': unweighted mean over orientations",
+          "enum": [
+            "simple",
+            "Simple",
+            "SIMPLE"
+          ],
+          "title": "Averaging Scheme",
+          "type": "string"
+        },
+        "task": {
+          "enum": [
+            "scan1d",
+            "Scan1d"
+          ],
+          "title": "Task",
+          "type": "string"
+        },
+        "task details": {
+          "$ref": "#/$defs/Scan1dDetails"
+        }
+      },
+      "required": [
+        "acq",
+        "Probe",
+        "task",
+        "task details"
+      ],
+      "title": "Scan1dSettings",
+      "type": "object"
+    },
+    "Scan2dDetails": {
+      "additionalProperties": false,
+      "properties": {
+        "type1": {
+          "enum": [
+            "GammaB1",
+            "GammaB1Type",
+            "EmrGammaB1",
+            "EmrGammaB1Type",
+            "EMRGammaB1",
+            "EMRGammaB1Type",
+            "gamma-b1",
+            "gamma-b1-type",
+            "emr-gamma-b1",
+            "emr-gamma-b1-type",
+            "EmrPhase",
+            "EmrPhaseType",
+            "EMRPhase",
+            "EMRPhaseType",
+            "emr-phase",
+            "emr-phase-type",
+            "EmrLength",
+            "EmrLengthType",
+            "EMRLength",
+            "EMRLengthType",
+            "emr-length",
+            "emr-length-type"
+          ],
+          "title": "Type1",
+          "type": "string"
+        },
+        "name1": {
+          "title": "Name1",
+          "type": "string"
+        },
+        "spin1": {
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Spin1",
+          "type": "string"
+        },
+        "range1": {
+          "$ref": "#/$defs/Range"
+        },
+        "type2": {
+          "enum": [
+            "GammaB1",
+            "GammaB1Type",
+            "EmrGammaB1",
+            "EmrGammaB1Type",
+            "EMRGammaB1",
+            "EMRGammaB1Type",
+            "gamma-b1",
+            "gamma-b1-type",
+            "emr-gamma-b1",
+            "emr-gamma-b1-type",
+            "EmrPhase",
+            "EmrPhaseType",
+            "EMRPhase",
+            "EMRPhaseType",
+            "emr-phase",
+            "emr-phase-type",
+            "EmrLength",
+            "EmrLengthType",
+            "EMRLength",
+            "EMRLengthType",
+            "emr-length",
+            "emr-length-type"
+          ],
+          "title": "Type2",
+          "type": "string"
+        },
+        "name2": {
+          "title": "Name2",
+          "type": "string"
+        },
+        "spin2": {
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Spin2",
+          "type": "string"
+        },
+        "range2": {
+          "$ref": "#/$defs/Range"
+        }
+      },
+      "required": [
+        "type1",
+        "name1",
+        "range1",
+        "type2",
+        "name2",
+        "range2"
+      ],
+      "title": "Scan2dDetails",
+      "type": "object"
+    },
+    "Scan2dSettings": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "Magnet",
+              "b0"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "Gyrotron",
+              "em_frequency"
+            ]
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Magnet"
+              ]
+            },
+            {
+              "required": [
+                "b0"
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "Gyrotron"
+              ]
+            },
+            {
+              "required": [
+                "em_frequency"
+              ]
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "not": {
+                "required": [
+                  "eulers"
+                ]
+              },
+              "required": [
+                "euler_scheme"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "euler_scheme"
+                ]
+              },
+              "properties": {
+                "eulers": {
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "eulers"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "acq": {
+          "description": "Spin type whose polarization is reported",
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Acq",
+          "type": "string"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Sample orientation (rad)"
+        },
+        "ncores": {
+          "minimum": 1,
+          "title": "Ncores",
+          "type": "integer"
+        },
+        "Magnet": {
+          "$ref": "#/$defs/Magnet"
+        },
+        "b0": {
+          "description": "Static field in tesla; same as Magnet.b0",
+          "exclusiveMinimum": 0,
+          "title": "B0",
+          "type": "number"
+        },
+        "Gyrotron": {
+          "$ref": "#/$defs/Gyrotron"
+        },
+        "em_frequency": {
+          "description": "Microwave frequency in Hz; same as Gyrotron.em_frequency",
+          "exclusiveMinimum": 0,
+          "title": "Em Frequency",
+          "type": "number"
+        },
+        "Probe": {
+          "$ref": "#/$defs/Probe"
+        },
+        "euler_scheme": {
+          "$ref": "#/$defs/EulerScheme"
+        },
+        "eulers": {
+          "description": "Explicit powder orientations",
+          "items": {
+            "$ref": "#/$defs/Euler"
+          },
+          "title": "Eulers",
+          "type": "array"
+        },
+        "averaging_scheme": {
+          "description": "'simple': unweighted mean over orientations",
+          "enum": [
+            "simple",
+            "Simple",
+            "SIMPLE"
+          ],
+          "title": "Averaging Scheme",
+          "type": "string"
+        },
+        "task": {
+          "enum": [
+            "scan2d",
+            "Scan2d"
+          ],
+          "title": "Task",
+          "type": "string"
+        },
+        "task details": {
+          "$ref": "#/$defs/Scan2dDetails"
+        }
+      },
+      "required": [
+        "acq",
+        "Probe",
+        "task",
+        "task details"
+      ],
+      "title": "Scan2dSettings",
+      "type": "object"
+    },
+    "SectionGroup": {
+      "additionalProperties": false,
+      "description": "Repeat the named child sections ``size`` times, in order.",
+      "properties": {
+        "size": {
+          "description": "Number of increments (Pulse/Chirp/Delay) or repetitions (Section)",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "type": {
+          "enum": [
+            "Section",
+            "section"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "names": {
+          "description": "Child section names",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        },
+        "phase0": {
+          "$ref": "#/$defs/Phase0"
+        }
+      },
+      "required": [
+        "size",
+        "type",
+        "names"
+      ],
+      "title": "SectionGroup",
+      "type": "object"
+    },
+    "ShieldingInteraction": {
+      "additionalProperties": false,
+      "description": "Electron g-tensor (principal values are g values).",
+      "properties": {
+        "id": {
+          "description": "Label for referring to this interaction; the engine does not read it",
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "const": "shielding",
+          "title": "Name",
+          "type": "string"
+        },
+        "entries": {
+          "$ref": "#/$defs/TensorEntries"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
+      ],
+      "title": "ShieldingInteraction",
+      "type": "object"
+    },
+    "Spin": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "t1",
+              "T1"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "t2",
+              "T2"
+            ]
+          }
+        }
+      ],
+      "description": "One spin. Coordinates are in \u00c5. Relaxation times are in seconds, written\n``t1``/``t2`` or ``T1``/``T2`` (one spelling of each).",
+      "properties": {
+        "type": {
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        },
+        "z": {
+          "title": "Z",
+          "type": "number"
+        },
+        "t1": {
+          "exclusiveMinimum": 0,
+          "title": "T1",
+          "type": "number"
+        },
+        "T1": {
+          "exclusiveMinimum": 0,
+          "title": "T1",
+          "type": "number"
+        },
+        "t2": {
+          "exclusiveMinimum": 0,
+          "title": "T2",
+          "type": "number"
+        },
+        "T2": {
+          "exclusiveMinimum": 0,
+          "title": "T2",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "Spin",
+      "type": "object"
+    },
+    "SpinSystem": {
+      "additionalProperties": false,
+      "properties": {
+        "euler": {
+          "$ref": "#/$defs/Euler",
+          "description": "Molecule frame orientation (rad)"
+        },
+        "spins": {
+          "patternProperties": {
+            "^(0|[1-9][0-9]*)$": {
+              "$ref": "#/$defs/Spin"
+            }
+          },
+          "title": "Spins",
+          "type": "object",
+          "additionalProperties": false
+        },
+        "interactions": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "csa": "#/$defs/CsaInteraction",
+                "dipole": "#/$defs/DipolarInteraction",
+                "hyperfine": "#/$defs/DipolarInteraction",
+                "scalar": "#/$defs/ScalarInteraction",
+                "shielding": "#/$defs/ShieldingInteraction",
+                "throughspace": "#/$defs/DipolarInteraction"
+              },
+              "propertyName": "name"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ShieldingInteraction"
+              },
+              {
+                "$ref": "#/$defs/CsaInteraction"
+              },
+              {
+                "$ref": "#/$defs/DipolarInteraction"
+              },
+              {
+                "$ref": "#/$defs/ScalarInteraction"
+              }
+            ]
+          },
+          "title": "Interactions",
+          "type": "array"
+        },
+        "irradiation": {
+          "description": "Spin types that microwave/RF components act on",
+          "items": {
+            "enum": [
+              "e",
+              "E",
+              "H",
+              "H1",
+              "h",
+              "h1",
+              "D",
+              "D1",
+              "d",
+              "d1",
+              "C13",
+              "c13",
+              "N14",
+              "n14",
+              "N15",
+              "n15",
+              "O17",
+              "o17",
+              "BulkH",
+              "HBulk"
+            ],
+            "type": "string"
+          },
+          "title": "Irradiation",
+          "type": "array"
+        },
+        "spin-groups": {
+          "items": {
+            "items": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "title": "Spin-Groups",
+          "type": "array"
+        },
+        "custom-relaxation": {
+          "items": {
+            "$ref": "#/$defs/CustomRelaxation"
+          },
+          "title": "Custom-Relaxation",
+          "type": "array"
+        }
+      },
+      "title": "SpinSystem",
+      "type": "object"
+    },
+    "TensorEntries": {
+      "additionalProperties": false,
+      "description": "Principal values (``x``, ``y``, ``z``) and orientation of a one-spin tensor.",
+      "properties": {
+        "id": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        },
+        "z": {
+          "title": "Z",
+          "type": "number"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler"
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "TensorEntries",
+      "type": "object"
+    },
+    "TwoSpinEntries": {
+      "additionalProperties": false,
+      "properties": {
+        "id1": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id1",
+          "type": "integer"
+        },
+        "id2": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id2",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id1",
+        "id2"
+      ],
+      "title": "TwoSpinEntries",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "spinsys": {
+      "$ref": "#/$defs/SpinSystem"
+    },
+    "pulseseq": {
+      "$ref": "#/$defs/PulseSequence"
+    },
+    "settings": {
+      "discriminator": {
+        "mapping": {
+          "BuildUp": "#/$defs/BuildUpSettings",
+          "EigenValues": "#/$defs/EigenValuesSettings",
+          "FieldProfile": "#/$defs/FieldProfileSettings",
+          "Intensity": "#/$defs/IntensitySettings",
+          "PowderBuildUp": "#/$defs/PowderBuildUpSettings",
+          "PowderBuildUpEnhancement": "#/$defs/PowderBuildUpEnhancementSettings",
+          "PowderIntensity": "#/$defs/PowderIntensitySettings",
+          "Scan1d": "#/$defs/Scan1dSettings",
+          "Scan2d": "#/$defs/Scan2dSettings",
+          "scan1d": "#/$defs/Scan1dSettings",
+          "scan2d": "#/$defs/Scan2dSettings"
+        },
+        "propertyName": "task"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/EigenValuesSettings"
+        },
+        {
+          "$ref": "#/$defs/IntensitySettings"
+        },
+        {
+          "$ref": "#/$defs/BuildUpSettings"
+        },
+        {
+          "$ref": "#/$defs/PowderIntensitySettings"
+        },
+        {
+          "$ref": "#/$defs/PowderBuildUpSettings"
+        },
+        {
+          "$ref": "#/$defs/PowderBuildUpEnhancementSettings"
+        },
+        {
+          "$ref": "#/$defs/FieldProfileSettings"
+        },
+        {
+          "$ref": "#/$defs/Scan1dSettings"
+        },
+        {
+          "$ref": "#/$defs/Scan2dSettings"
+        }
+      ],
+      "title": "Settings"
+    }
+  },
+  "required": [
+    "spinsys",
+    "pulseseq",
+    "settings"
+  ],
+  "type": "object"
+}

@@ -160,3 +160,19 @@ run_case(scan_stalled "${scan_stalled}" 1)
 if(NOT scan_stalled_log MATCHES "Scan range step is too small to advance")
   message(FATAL_ERROR "Expected a diagnostic for a scan that cannot advance")
 endif()
+
+# BuildUp may leave out "task details"; the sampling step then defaults to 1.
+string(REPLACE "${intensity_settings}" [=["task":"BuildUp",]=] buildup_no_details "${config}")
+run_case(buildup_no_details "${buildup_no_details}" 0)
+if(NOT buildup_no_details_rows EQUAL buildup_rows)
+  message(FATAL_ERROR "BuildUp without task details should match a sampling step of 1")
+endif()
+
+# Input the shared schema rejects never reaches the simulation.
+string(REPLACE [=["temperature":100]=] [=["temperature":100, "temperatur":100]=]
+  schema_error "${config}")
+run_case(schema_error "${schema_error}" 1)
+if(NOT schema_error_log MATCHES "does not match the DNPSOUP input schema"
+   OR NOT schema_error_log MATCHES "settings/Probe")
+  message(FATAL_ERROR "Expected a schema error naming settings/Probe")
+endif()

@@ -49,6 +49,8 @@ target_include_directories(dnpsoup_core
   PUBLIC
   "${PROJECT_SOURCE_DIR}/dnpsoup_impl/include"
   )
+# jsoncons is only used inside input_schema.cpp; SYSTEM keeps its warnings out.
+target_include_directories(dnpsoup_core SYSTEM PRIVATE "${JSONCONS_INCLUDE_DIR}")
 #target_include_directories(dnpsoup_core
 #  INTERFACE
 #  "${PROJECT_SOURCE_DIR}/matrix/matrix_impl/include"

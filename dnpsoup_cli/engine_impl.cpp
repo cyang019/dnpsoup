@@ -14,6 +14,15 @@ using namespace std;
 using namespace dnpsoup;
 
 namespace {
+  // Build-up tasks may leave out "task details"; the step then defaults to 1.
+  size_t samplingStepSize(const nlohmann::json &settings)
+  {
+    const auto details = settings.find("task details");
+    if(details == settings.end()) return 1;
+    const auto step = details->find("sampling_step_size");
+    return step == details->end() ? 1 : step->get<uint64_t>();
+  }
+
   template<typename Hardware>
   vector<Hardware> fieldProfileRange(const nlohmann::json &range)
   {
@@ -56,6 +65,9 @@ void dnpsoup_exec_internal(
     const nlohmann::json &settings_js,
     const std::string &result_filename)
 {
+  // Reject input the shared schema does not allow before reading any of it.
+  validateInput(spinsys_js, pulseseq_js, settings_js);
+
   SpinSys spinsys;
 	if(spinsys_js.find("spinsys") != spinsys_js.end()){
 	  istringstream spinsys_iss(spinsys_js["spinsys"].dump());
@@ -163,11 +175,7 @@ void dnpsoup_exec_internal(
 		  result_stream << "# Intensity:\n" << result;
 		  return;
     } else {  // "BuildUp"
-      auto j_task = j["task details"];
-      size_t sampling_step_size = 1;
-      if(j_task.find("sampling_step_size") != j_task.end()){
-        sampling_step_size = j_task["sampling_step_size"].get<uint64_t>();
-      }
+      const size_t sampling_step_size = samplingStepSize(j);
       std::cout << "sampling step size: " << sampling_step_size << std::endl;
       auto results = DnpRunner::calcBuildUp(magnet, gyrotron, probe,
           spinsys, seq, acq_t, euler, false, sampling_step_size);
@@ -279,11 +287,7 @@ void dnpsoup_exec_internal(
   else if(task_str == "PowderBuildUp"){
 		auto magnet = Magnet(j);		
 		auto gyrotron = Gyrotron(j);
-    auto j_task = j["task details"];
-    size_t sampling_step_size = 1;
-    if(j_task.find("sampling_step_size") != j_task.end()){
-      sampling_step_size = j_task["sampling_step_size"].get<uint64_t>();
-    }
+    const size_t sampling_step_size = samplingStepSize(j);
     std::cout << "sampling step size: " << sampling_step_size << std::endl;
 		auto results = DnpRunner::calcPowderBuildUp(magnet, gyrotron, probe,
 			spinsys, seq, acq_t, eulers, ncores, false, simple_averaging, sampling_step_size);
@@ -302,11 +306,7 @@ void dnpsoup_exec_internal(
   else if(task_str == "PowderBuildUpEnhancement"){
 		auto magnet = Magnet(j);		
 		auto gyrotron = Gyrotron(j);
-    auto j_task = j["task details"];
-    size_t sampling_step_size = 1;
-    if(j_task.find("sampling_step_size") != j_task.end()){
-      sampling_step_size = j_task["sampling_step_size"].get<uint64_t>();
-    }
+    const size_t sampling_step_size = samplingStepSize(j);
     std::cout << "sampling step size: " << sampling_step_size << std::endl;
 		auto results = DnpRunner::calcPowderBuildUpEnhancement(magnet, gyrotron, probe,
 			spinsys, seq, acq_t, eulers, ncores, simple_averaging, sampling_step_size);
