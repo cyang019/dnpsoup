@@ -283,9 +283,21 @@ void dnpsoup_exec_internal(
   }
 	else if(task_str == "FieldProfile"){
 		std::vector<std::pair<double, double>> result;
-		if(j.find("fields") != j.end()){
+    // Schema v2 puts the sweep in "task details"; v1 put it at the top level.
+    const json* sweep_ptr = &j;
+    if(j.find("task details") != j.end()){
+      const json &details = j["task details"];
+      for(const char *key : {"fields", "field range", "emrs", "emr range"}){
+        if(details.find(key) != details.end()){
+          sweep_ptr = &details;
+          break;
+        }
+      }
+    }
+    const json &sweep_js = *sweep_ptr;
+		if(sweep_js.find("fields") != sweep_js.end()){
 			vector<Magnet> magnets;
-			for(const auto &f_val : j["fields"]) {
+			for(const auto &f_val : sweep_js["fields"]) {
 				auto temp_val = f_val.get<double>();
 				magnets.push_back(Magnet(temp_val));
 			}
@@ -293,11 +305,11 @@ void dnpsoup_exec_internal(
 		  result = DnpRunner::calcFieldProfile(magnets, gyrotron, probe,
 		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
 		}
-    else if(j.find("field range") != j.end()){
+    else if(sweep_js.find("field range") != sweep_js.end()){
       vector<Magnet> magnets;
-      double f_beg = j["field range"]["begin"].get<double>();
-      double f_end = j["field range"]["end"].get<double>();
-      double f_step = j["field range"]["step"].get<double>();
+      double f_beg = sweep_js["field range"]["begin"].get<double>();
+      double f_end = sweep_js["field range"]["end"].get<double>();
+      double f_step = sweep_js["field range"]["step"].get<double>();
       if(std::abs(f_step) < eps){
         f_step = (f_end - f_beg)/99;
       }
@@ -310,9 +322,9 @@ void dnpsoup_exec_internal(
 		  result = DnpRunner::calcFieldProfile(magnets, gyrotron, probe,
 		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
     }
-		else if(j.find("emrs") != j.end()){
+		else if(sweep_js.find("emrs") != sweep_js.end()){
 			vector<Gyrotron> emrs;
-			for(const auto &freq_val : j["emrs"]){
+			for(const auto &freq_val : sweep_js["emrs"]){
 				auto temp_val = freq_val.get<double>();
 				emrs.push_back(Gyrotron(temp_val));
 			}
@@ -320,11 +332,11 @@ void dnpsoup_exec_internal(
 		  result = DnpRunner::calcFieldProfile(magnet, emrs, probe,
 		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
 		}
-    else if(j.find("emr range") != j.end()){
+    else if(sweep_js.find("emr range") != sweep_js.end()){
       vector<Gyrotron> emrs;
-      double emr_beg = j["emr range"]["begin"].get<double>();
-      double emr_end = j["emr range"]["end"].get<double>();
-      double emr_step = j["emr range"]["step"].get<double>();
+      double emr_beg = sweep_js["emr range"]["begin"].get<double>();
+      double emr_end = sweep_js["emr range"]["end"].get<double>();
+      double emr_step = sweep_js["emr range"]["step"].get<double>();
       if(std::abs(emr_step) < eps){
         emr_step = (emr_end - emr_beg)/99;
       }
@@ -338,7 +350,7 @@ void dnpsoup_exec_internal(
 		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
     }
 		else {
-			throw runtime_error("Missing 'fields', 'emrs' or 'field range', 'emr range' in the input json.");
+			throw runtime_error("Missing 'fields', 'field range', 'emrs' or 'emr range' in 'task details'.");
 		}
     std::ofstream result_stream;
 	  result_stream.exceptions(std::ios::failbit | std::ios::badbit);
