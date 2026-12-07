@@ -102,3 +102,61 @@ endif()
 if(NOT "${fp_nested_result}" STREQUAL "${fp_flat_result}")
   message(FATAL_ERROR "Nested and flat FieldProfile sweeps differ")
 endif()
+
+function(run_case name input expected_status)
+  set(case_input "${TEST_DIR}/${name}.json")
+  set(case_result "${TEST_DIR}/${name}.result")
+  file(WRITE "${case_input}" "${input}")
+  file(REMOVE "${case_result}")
+  execute_process(
+    COMMAND "${DNPSOUP_EXEC}" "${case_input}" "${case_result}"
+    WORKING_DIRECTORY "${TEST_DIR}"
+    RESULT_VARIABLE status
+    OUTPUT_VARIABLE output
+    ERROR_VARIABLE errors
+    TIMEOUT 5
+  )
+  if(NOT "${status}" STREQUAL "${expected_status}")
+    message(FATAL_ERROR "${name} exited with ${status}, expected ${expected_status}\n${output}\n${errors}")
+  endif()
+  if("${expected_status}" STREQUAL "0")
+    file(STRINGS "${case_result}" rows REGEX "^[^#]")
+    list(LENGTH rows row_count)
+    set("${name}_rows" "${row_count}" PARENT_SCOPE)
+  else()
+    set("${name}_log" "${output}\n${errors}" PARENT_SCOPE)
+  endif()
+endfunction()
+
+# Static BuildUp chooses a pulse-sized step when the probe increment is omitted.
+string(REPLACE "${intensity_settings}"
+  [=["task":"BuildUp", "task details":{"sampling_step_size":1},]=]
+  buildup "${config}")
+run_case(buildup "${buildup}" 0)
+string(REPLACE [=["sampling_step_size":1]=] [=["sampling_step_size":4]=] buildup_sampled "${buildup}")
+run_case(buildup_sampled "${buildup_sampled}" 0)
+if(NOT buildup_rows EQUAL 9 OR NOT buildup_sampled_rows LESS buildup_rows)
+  message(FATAL_ERROR "Expected 9 BuildUp rows and fewer after sampling every fourth point")
+endif()
+
+string(REPLACE [=["fields":[9.33, 9.34]]=]
+  [=["emr range":{"begin":263e9,"end":263e9,"step":0}]=] fp_single "${fp_nested_config}")
+run_case(fp_single "${fp_single}" 0)
+if(NOT fp_single_rows EQUAL 1)
+  message(FATAL_ERROR "A field profile with equal bounds must emit a single point")
+endif()
+
+string(REPLACE [=["end":263e9,"step":0]=]
+  [=["end":263000000001,"step":1e-6]=] fp_stalled "${fp_single}")
+run_case(fp_stalled "${fp_stalled}" 1)
+if(NOT fp_stalled_log MATCHES "FieldProfile range step is too small to advance")
+  message(FATAL_ERROR "Expected a diagnostic for a field profile that cannot advance")
+endif()
+
+string(REPLACE "${intensity_settings}"
+  [=["task":"scan1d", "eulers":[{}], "task details":{"type":"GammaB1","spin":"e","name":"mw","range":{"begin":263e9,"end":263000000001,"step":1e-6}},]=]
+  scan_stalled "${config}")
+run_case(scan_stalled "${scan_stalled}" 1)
+if(NOT scan_stalled_log MATCHES "Scan range step is too small to advance")
+  message(FATAL_ERROR "Expected a diagnostic for a scan that cannot advance")
+endif()

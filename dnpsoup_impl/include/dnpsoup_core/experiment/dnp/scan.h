@@ -3,7 +3,9 @@
 
 #include "dnpsoup_core/experiment/DnpRunner.h"
 #include "dnpsoup_core/common.h"
+#include "dnpsoup_core/errors.h"
 #include "json.hpp"
+#include <cmath>
 #include <vector>
 #include <tuple>
 #include <cstdint>
@@ -105,10 +107,22 @@ namespace dnpsoup {
       return Range(start, stop, step);
     }
     else if constexpr(std::is_same<T, std::uint64_t>::value){
-      auto start = js["begin"].get<std::uint64_t>();
-      auto stop = js["end"].get<std::uint64_t>();
-      auto step = js["step"].get<std::uint64_t>();
-      return Range(start, stop, step);
+      const auto read_size = [](const json &value) -> std::uint64_t {
+        if(value.is_number_unsigned()){
+          return value.get<std::uint64_t>();
+        }
+        if(value.is_number_integer() && value.get<std::int64_t>() >= 0){
+          return value.get<std::uint64_t>();
+        }
+        if(value.is_number_float()){
+          const double number = value.get<double>();
+          if(number >= 0.0 && number < std::ldexp(1.0, 64) && std::floor(number) == number){
+            return static_cast<std::uint64_t>(number);
+          }
+        }
+        throw InputError("EmrLength range values must be non-negative integers within uint64 limits.");
+      };
+      return Range(read_size(js["begin"]), read_size(js["end"]), read_size(js["step"]));
     }
     else {
       throw NotImplementedError("Unknown Range Type.");

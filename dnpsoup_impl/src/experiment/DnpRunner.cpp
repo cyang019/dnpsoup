@@ -515,6 +515,9 @@ namespace DnpRunner {
         bool ignore_all_power,
         size_t sampling_step_size)
     {
+      if(sampling_step_size == 0u){
+        throw InputError("BuildUp sampling_step_size must be positive.");
+      }
       // Active Rotation
       const Euler<> spin_sys_euler = sample_euler * spin_sys.getEuler();
 
@@ -555,14 +558,16 @@ namespace DnpRunner {
       for(const auto &t : irradiated_types){
         default_comp.insert_or_assign(t, pulseseq::EMRadiation());
       }
-      double inc = seq.getIncrement();
-      //inc = roundToCycle(inc, g.em_frequency);
-#ifndef NDEBUG
-      if(mas_inc < inc - eps) {
-        throw InputError("For BuildUp, MAS increment is needed. (>= inc of a pulse sequence)");
+      const double inc = seq.getIncrement();
+      if(!std::isfinite(inc) || inc <= 0.0){
+        throw InputError("BuildUp pulse increment must be finite and positive.");
       }
-#endif
-      uint64_t mas_inc_cnt = static_cast<uint64_t>(round(mas_inc/inc));
+      // An unset or sub-increment probe step samples once per pulse increment.
+      const double step_count = std::max(1.0, round(mas_inc / inc));
+      if(step_count >= std::ldexp(1.0, 64)){
+        throw InputError("BuildUp probe increment is too large for the pulse increment.");
+      }
+      const auto mas_inc_cnt = static_cast<uint64_t>(step_count);
 
       packets.setPropertyValue(ValueName::b0, m.b0);
       offset_packets.setPropertyValue(ValueName::b0, m.b0);
