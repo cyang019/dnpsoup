@@ -770,12 +770,8 @@ namespace DnpRunner {
         const Euler<> &sample_euler,
         size_t sampling_step_size)
     {
-      // KNOWN ISSUE: sampling_step_size lands in the ignore_all_power slot of
-      // calcBuildUp(), so any step > 0 turns all power off for the signal and
-      // the step falls back to 1. Should pass `false, sampling_step_size`.
-      // Nothing calls this function yet. See "Known Issues" in README.md.
       auto intensities = calcBuildUp(
-          m, g, p, spin_sys, seq, acq_spin, sample_euler, sampling_step_size);
+          m, g, p, spin_sys, seq, acq_spin, sample_euler, false, sampling_step_size);
       const bool has_mas = std::abs(p.mas_frequency) > eps;
       if(has_mas) {
         const auto ref_intensities = calcBuildUp(
