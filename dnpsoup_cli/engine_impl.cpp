@@ -272,6 +272,13 @@ void dnpsoup_exec_internal(
     }
     cout << "use " << ncores << " core(s)." << endl;
 	}
+  {
+    const std::size_t hilbert_dim = spinsys.calcTotalDimension();
+    cout << "spins: " << spinsys.calcDimensions().size()
+         << " (Liouville dimension " << hilbert_dim * hilbert_dim << ")"
+         << ", orientations: " << eulers.size()
+         << ", cores: " << ncores << endl;
+  }
 	if(task_str == "PowderIntensity"){
 		auto magnet = Magnet(j);		
 		auto gyrotron = Gyrotron(j);
@@ -337,6 +344,24 @@ void dnpsoup_exec_internal(
       }
     }
     const json &sweep_js = *sweep_ptr;
+
+    if(sweep_js.find("fields") == sweep_js.end()
+        && sweep_js.find("field range") == sweep_js.end()
+        && sweep_js.find("emrs") == sweep_js.end()
+        && sweep_js.find("emr range") == sweep_js.end()){
+			throw runtime_error("Missing 'fields', 'field range', 'emrs' or 'emr range' in 'task details'.");
+    }
+    // Write each point as it finishes so a stopped run keeps its results;
+    // the file is rewritten in sweep order at the end.
+    std::ofstream partial_stream;
+	  partial_stream.exceptions(std::ios::failbit | std::ios::badbit);
+	  partial_stream.open(result_filename.c_str());
+		partial_stream << "# Field Profile:\n# in progress: points in completion order\n";
+    partial_stream << setprecision(numeric_limits<double>::max_digits10) << std::flush;
+    const DnpRunner::PointCallback on_point = [&partial_stream](double x, double ratio){
+      partial_stream << x << "," << ratio << std::endl;
+    };
+
 		if(sweep_js.find("fields") != sweep_js.end()){
 			vector<Magnet> magnets;
 			for(const auto &f_val : sweep_js["fields"]) {
@@ -345,13 +370,13 @@ void dnpsoup_exec_internal(
 			}
 			auto gyrotron = Gyrotron(j);
 		  result = DnpRunner::calcFieldProfile(magnets, gyrotron, probe,
-		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
+		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging, on_point);
 		}
     else if(sweep_js.find("field range") != sweep_js.end()){
       auto magnets = fieldProfileRange<Magnet>(sweep_js["field range"]);
 			auto gyrotron = Gyrotron(j);
 		  result = DnpRunner::calcFieldProfile(magnets, gyrotron, probe,
-		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
+		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging, on_point);
     }
 		else if(sweep_js.find("emrs") != sweep_js.end()){
 			vector<Gyrotron> emrs;
@@ -361,17 +386,18 @@ void dnpsoup_exec_internal(
 			}
 			auto magnet = Magnet(j);
 		  result = DnpRunner::calcFieldProfile(magnet, emrs, probe,
-		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
+		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging, on_point);
 		}
     else if(sweep_js.find("emr range") != sweep_js.end()){
       auto emrs = fieldProfileRange<Gyrotron>(sweep_js["emr range"]);
 			auto magnet = Magnet(j);
 		  result = DnpRunner::calcFieldProfile(magnet, emrs, probe,
-		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
+		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging, on_point);
     }
 		else {
 			throw runtime_error("Missing 'fields', 'field range', 'emrs' or 'emr range' in 'task details'.");
 		}
+    partial_stream.close();
     std::ofstream result_stream;
 	  result_stream.exceptions(std::ios::failbit | std::ios::badbit);
 	  result_stream.open(result_filename.c_str());

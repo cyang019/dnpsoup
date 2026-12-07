@@ -11,6 +11,7 @@
 #include "dnpsoup_core/errors.h"
 #include "dnpsoup_core/common.h"
 #include "dnpsoup_core/constants.h"
+#include "dnpsoup_core/experiment/progress.h"
 #include "lean/threadpool.h"
 #include "lean/taskqueue.h"
 #include <complex>
@@ -24,9 +25,32 @@
 #include <string>
 #include <cmath>
 #include <memory>
+#include <mutex>
 
 using namespace std;
 //#define TEST_LSTSQ
+
+namespace {
+  /// Reports a finished field-profile point; safe to call from worker threads.
+  void reportFieldPoint(double x, double ratio, bool is_field,
+      const dnpsoup::DnpRunner::PointCallback &on_point)
+  {
+    std::ostringstream oss;
+    oss << std::setprecision(6);
+    if(is_field) {
+      oss << "B0 = " << x << " T";
+    } else {
+      oss << "EMR = " << x / 1.0e9 << " GHz";
+    }
+    oss << "  enhancement = " << ratio;
+    dnpsoup::progress::point(oss.str());
+    if(on_point) {
+      static std::mutex cb_mu;
+      std::lock_guard<std::mutex> lk(cb_mu);
+      on_point(x, ratio);
+    }
+  }
+}
 
 
 namespace dnpsoup {
@@ -362,6 +386,7 @@ namespace DnpRunner {
         bool simple_averaging,
         size_t sampling_step_size)
     {
+      progress::Scope report("PowderBuildUpEnhancement", 2 * spin_sys_eulers.size());
       auto results = calcPowderBuildUp(
           m, g, p, spin_sys, seq, 
           acq_spin, spin_sys_eulers, ncores, false, 
@@ -384,6 +409,7 @@ namespace DnpRunner {
           ref_intensity = calcIntensityAveraged(
               m, g, p, spin_sys, PulseSequence(),
               acq_spin, spin_sys_eulers[0]);
+          progress::tick();
         } else {
           ref_intensity = calcPowderIntensity(
                 m, g, p, spin_sys, PulseSequence(), 
@@ -415,6 +441,7 @@ namespace DnpRunner {
         bool simple_averaging,
         size_t sampling_step_size)
     {
+      progress::Scope report("PowderBuildUp", eulers.size());
       std::vector<std::pair<double, double>> results;
       const double scaling_factor = 1.0 / static_cast<double>(eulers.size());
 #ifndef NDEBUG
@@ -423,13 +450,14 @@ namespace DnpRunner {
       if(eulers.size() == 1) {
         auto xtal_results = calcBuildUp(m, g, p, spin_sys, seq,
             acq_spin, eulers[0], ignore_all_power, sampling_step_size);
-        std::cout << std::endl;
+        progress::tick();
         return xtal_results;
       }
       else if(ncores == 1) {
         for(const auto &euler : eulers){
           auto xtal_results = calcBuildUp(m, g, p, spin_sys, seq,
               acq_spin, euler, ignore_all_power, sampling_step_size);
+          progress::tick();
           if(results.size() == 0){  // initial crystal point
             for(const auto &pt_res : xtal_results){
               const double factor = 1.0 * simple_averaging +
@@ -460,6 +488,7 @@ namespace DnpRunner {
           auto task = [=](){
             auto xtal_results = 
               calcBuildUp(m, g, p, spin_sys, seq, acq_spin, euler, ignore_all_power, sampling_step_size);
+            progress::tick();
             const double factor = 1.0 * simple_averaging +
               (!simple_averaging) * std::sin(euler.beta());
             for(auto &xtal_result : xtal_results){
@@ -500,7 +529,6 @@ namespace DnpRunner {
           pt.second *= (scaling_factor/pi * 4.0);
         }
       }
-      std::cout << std::endl;
       return results;
     }
 
@@ -727,7 +755,6 @@ namespace DnpRunner {
           }
         }
       } // while
-      std::cout << "." << std::flush;
 
       return results;
     }
@@ -743,6 +770,10 @@ namespace DnpRunner {
         const Euler<> &sample_euler,
         size_t sampling_step_size)
     {
+      // KNOWN ISSUE: sampling_step_size lands in the ignore_all_power slot of
+      // calcBuildUp(), so any step > 0 turns all power off for the signal and
+      // the step falls back to 1. Should pass `false, sampling_step_size`.
+      // Nothing calls this function yet. See "Known Issues" in README.md.
       auto intensities = calcBuildUp(
           m, g, p, spin_sys, seq, acq_spin, sample_euler, sampling_step_size);
       const bool has_mas = std::abs(p.mas_frequency) > eps;
@@ -774,8 +805,11 @@ namespace DnpRunner {
         const SpinType &acq_spin,
         const std::vector<Euler<>> &eulers,
         [[maybe_unused]] int ncores,
-        bool simple_averaging)
+        bool simple_averaging,
+        const PointCallback &on_point)
     {
+      progress::Scope report("FieldProfile",
+          fields.size() * 2 * eulers.size(), fields.size());
       std::vector<std::pair<double, double>> result;
       const bool has_mas = std::abs(p.mas_frequency) > eps;
 #ifndef NDEBUG
@@ -825,7 +859,7 @@ namespace DnpRunner {
             ref += (std::abs(ref) < eps);
             auto intensity = 
               calcIntensityAveraged(field, g, p, spin_sys, seq, acq_spin, euler);
-            std::cout << "." << std::flush;
+            progress::tick(2);
 #ifndef NDEBUG
             if(std::isnan(intensity)) {
               auto ss = cout.precision();
@@ -841,7 +875,9 @@ namespace DnpRunner {
               cout.precision(ss);
             }
 #endif
-            return make_pair(field.b0, intensity/ref);
+            const double ratio = intensity/ref;
+            reportFieldPoint(field.b0, ratio, true, on_point);
+            return make_pair(field.b0, ratio);
           };
           tpool.add_task(std::move(task));
           //tqueue.add_task(std::move(task));
@@ -914,10 +950,9 @@ namespace DnpRunner {
 #endif
           const double ratio = res/ref;
           result.push_back(std::make_pair(field.b0, ratio));
-          std::cout << "." << std::flush;
+          reportFieldPoint(field.b0, ratio, true, on_point);
         }
       }
-      std::cout << std::endl;
       return result;
     }
 
@@ -930,8 +965,11 @@ namespace DnpRunner {
         const SpinType &acq_spin,
         const std::vector<Euler<>> &eulers,
         [[maybe_unused]] int ncores,
-        bool simple_averaging)
+        bool simple_averaging,
+        const PointCallback &on_point)
     {
+      progress::Scope report("FieldProfile",
+          emrs.size() * 2 * eulers.size(), emrs.size());
       std::vector<std::pair<double, double>> result;
       const bool has_mas = std::abs(p.mas_frequency) > eps;
       if(eulers.size() == 1){
@@ -949,7 +987,10 @@ namespace DnpRunner {
             ref += (std::abs(ref) < eps);
             auto intensity = 
               calcIntensity(m, emr, p, spin_sys, seq, acq_spin, euler);
-            return make_pair(emr.em_frequency, intensity/ref);
+            progress::tick(2);
+            const double ratio = intensity/ref;
+            reportFieldPoint(emr.em_frequency, ratio, false, on_point);
+            return make_pair(emr.em_frequency, ratio);
           };
           tpool.add_task(std::move(task));
           //tqueue.add_task(std::move(task));
@@ -983,10 +1024,9 @@ namespace DnpRunner {
               false, simple_averaging);
           const double ratio = res/ref;
           result.emplace_back(make_pair(g.em_frequency, ratio));
-          std::cout << "." << std::flush;
+          reportFieldPoint(g.em_frequency, ratio, false, on_point);
         }
       }
-      std::cout << std::endl;
       return result;
     }
 
@@ -1002,6 +1042,7 @@ namespace DnpRunner {
         bool ignore_all_power,
         bool simple_averaging)
     {
+      progress::Scope report("PowderIntensity", eulers.size());
       double result = 0.0;
       const double scaling_factor = 1.0 / static_cast<double>(eulers.size() + (eulers.size() == 0));
       const bool single_euler = (eulers.size() == 1);
@@ -1009,6 +1050,8 @@ namespace DnpRunner {
         for(const auto &e : eulers){
           auto xtal_intensity = 
             calcIntensityAveraged(m, g, p, spin_sys, seq, acq_spin, e, ignore_all_power);
+          progress::tick();
+          if(std::isnan(xtal_intensity)) progress::nan();
 #ifndef NDEBUG
           cout << "[calcPowderIntensity()] \n\tEuler "
                << e << " : \t\t" << xtal_intensity << endl;
@@ -1026,11 +1069,13 @@ namespace DnpRunner {
           auto task = [=](){
             auto xtal_intensity = 
               calcIntensityAveraged(m, g, p, spin_sys, seq, acq_spin, e, ignore_all_power);
+            progress::tick();
 #ifndef NDEBUG
             cout << "[calcPowderIntensity()] \n\tEuler "
                  << e << " : \t\t" << xtal_intensity << endl;
 #endif
             if(std::isnan(xtal_intensity)) {
+              progress::nan();
               cout << "[WARNING] calcPowderIntensity() saw NAN upon calcIntensity() on ["
                    << idx << "] Euler: " << e << endl;
             }

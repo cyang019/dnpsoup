@@ -2,6 +2,8 @@
 #include "dnpsoup_core/experiment/DnpRunner.h"
 #include "dnpsoup_core/common.h"
 #include "dnpsoup_core/errors.h"
+#include "dnpsoup_core/experiment/progress.h"
+#include <sstream>
 #include <cmath>
 #include <limits>
 
@@ -349,24 +351,27 @@ namespace dnpsoup {
       const Range &range,
       int ncores)
   {
+    vector<ScanValueType> values = range.values();
+    progress::Scope report("scan1d",
+        (1 + values.size()) * params.spin_sys_eulers.size(), values.size());
     PulseSequence pseq_ref;
     const double intensity_ref = DnpRunner::calcPowderIntensity(
         params.magnet, params.gyrotron, params.probe,
         params.spin_sys, pseq_ref, params.acq_spin,
         params.spin_sys_eulers, ncores);
-    cout << "intensity_ref: " << intensity_ref << "\n";
+    cout << "intensity_ref: " << intensity_ref << endl;
     ScanResults1D results;
-    vector<ScanValueType> values = range.values();
     for(const auto &value : values){
-      cout << "value: " << value.getRealValue() << "\t";
       PulseSequence pseq = selector.modify(params.seq, value);
       double intensity = DnpRunner::calcPowderIntensity(
           params.magnet, params.gyrotron, params.probe,
           params.spin_sys, pseq, params.acq_spin,
           params.spin_sys_eulers, ncores);
-      cout << "Intensity: " << intensity << "\n";
       results.push_back(make_pair(value.getRealValue(), intensity/intensity_ref));
-      std::cout << "." << std::flush;
+      std::ostringstream oss;
+      oss << "value = " << value.getRealValue() << "  intensity = " << intensity
+          << "  ratio = " << intensity/intensity_ref;
+      progress::point(oss.str());
     }
     
     return results;
@@ -380,14 +385,17 @@ namespace dnpsoup {
       const Range &range2,
       int ncores)
   {
+    vector<ScanValueType> values1 = range1.values();
+    vector<ScanValueType> values2 = range2.values();
+    const std::uint64_t npoints = values1.size() * values2.size();
+    progress::Scope report("scan2d",
+        (1 + npoints) * params.spin_sys_eulers.size(), npoints);
     PulseSequence pseq_ref;
     const double intensity_ref = DnpRunner::calcPowderIntensity(
         params.magnet, params.gyrotron, params.probe,
         params.spin_sys, pseq_ref, params.acq_spin,
         params.spin_sys_eulers, ncores);
     ScanResults2D results;
-    vector<ScanValueType> values1 = range1.values();
-    vector<ScanValueType> values2 = range2.values();
     for(const auto &v1 : values1){
       for(const auto &v2 : values2) {
         auto seq_temp = selector1.modify(params.seq, v1);
@@ -399,9 +407,11 @@ namespace dnpsoup {
         results.push_back(
             make_tuple(
               v1.getRealValue(), v2.getRealValue(), intensity/intensity_ref));
-        std::cout << "." << std::flush;
+        std::ostringstream oss;
+        oss << "value1 = " << v1.getRealValue() << "  value2 = " << v2.getRealValue()
+            << "  ratio = " << intensity/intensity_ref;
+        progress::point(oss.str());
       }
-      std::cout << std::endl;
     }
     return results;
   }

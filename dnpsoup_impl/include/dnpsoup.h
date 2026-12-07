@@ -25,6 +25,7 @@
 #include "dnpsoup_core/experiment/experiment_types.h"
 #include "dnpsoup_core/experiment/hardware.h"
 #include "dnpsoup_core/experiment/DnpRunner.h"
+#include "dnpsoup_core/experiment/progress.h"
 #include "dnpsoup_core/experiment/dnp/scan.h"
 
 #endif

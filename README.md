@@ -25,8 +25,10 @@ please email `yangcnju@gmail` for questions or suggestions.
 ## Table of Contents
 - [Background Knowledge](#background-knowledge)
 - [Getting Started (Linux / MacOS)](#getting-started-for-linux-and-macos)
+- [Expect Long Run Times](#expect-long-run-times)
 - [Getting Started (Windows)](#getting-started-for-windows)
 - [Expected Input JSON File Format](#expected-input-json-file-format)
+- [Known Issues](#known-issues)
 - [Authors](#authors)
 - [Citing DNPSOUP](#citing-dnpsoup)
 - [Acknowledgements](#acknowledgements)
@@ -112,6 +114,14 @@ To execute dnpsoup:
 # in the root directory of dnpsoup
 ./build/dnpsoup_cli/dnpsoup_exec [input json file path] [output file path]
 ```
+
+### Expect Long Run Times
+
+Most simulations are long running, especially field profiles with powder averaging: every sweep point is simulated for every powder angle (twice, to compute the enhancement). Larger spin systems, more powder angles and smaller MAS increments all add to the run time.
+
+- Test with a coarse sweep and a small `zcw` set first, then refine.
+- Set `"ncores"` in `settings` to use more cores, and keep `OMP_NUM_THREADS=1`.
+- Progress (percentage, elapsed time, ETA) prints every 10 s; change it with `DNPSOUP_PROGRESS_INTERVAL=<seconds>` (0 turns it off). Field profiles write each finished point to the output file, so a stopped run keeps its results.
 
 ## Getting Started for Windows
 
@@ -234,6 +244,10 @@ git clone --recursive https://github.com/cyang019/dnpsoup.git
 }
 ```
 
+
+## Known Issues
+
+- `DnpRunner::calcBuildUpEnhancement` (single-crystal build-up enhancement) passes `sampling_step_size` where `calcBuildUp` expects `ignore_all_power`. With any step size above 0, the signal build-up is computed with all power ignored and the step size falls back to 1. Nothing in the CLI or the API calls this function yet; the powder version (`PowderBuildUpEnhancement`) is not affected.
 
 ## Authors
 Chen Yang, Kong Ooi Tan, and Robert G. Griffin
