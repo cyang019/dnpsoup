@@ -90,7 +90,7 @@ jobs:
             fi
           done
           # the build tree runs dnpsoup_exec.exe, which needs libopenblas.dll
-          cygpath -u "$dll_dir" >> "$GITHUB_PATH"
+          cygpath -w "$dll_dir" >> "$GITHUB_PATH"
           echo "OPENBLAS_LICENSE=$(find "$root" -maxdepth 2 -iname 'LICENSE*' | head -1)" >> "$GITHUB_ENV"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF \
             -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl \
@@ -132,7 +132,11 @@ jobs:
           fi
           # MSVC builds put every binary in build/out
           if [[ "$RUNNER_OS" == Windows ]]; then exe=build/out/dnpsoup_exec.exe; else exe=build/dnpsoup_cli/dnpsoup_exec; fi
-          version=$("$exe" --version | tr -d '\r' | awk '{print $2}')
+          if ! "$exe" --version > version.txt 2>&1; then
+            echo "::error::$exe --version failed ($?): $(cat version.txt) | $(ls "$(dirname "$exe")" | tr '\n' ' ') | PATH=$PATH"
+            exit 1
+          fi
+          version=$(tr -d '\r' < version.txt | awk '{print $2}')
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "::error::tag $GITHUB_REF_NAME does not match project version $version"
             exit 1
