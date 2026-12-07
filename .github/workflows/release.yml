@@ -31,7 +31,7 @@ jobs:
       matrix:
         include:
           - platform: macos-arm64
-            runner: macos-15
+            runner: macos-14
           - platform: macos-x86_64
             runner: macos-15-intel
           - platform: linux-x86_64
@@ -110,7 +110,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {platform: macos-arm64, runner: macos-15, label: macos-15}
+          - {platform: macos-arm64, runner: macos-14, label: macos-14}
           - {platform: macos-x86_64, runner: macos-15-intel, label: macos-15-intel}
           - {platform: linux-x86_64, runner: ubuntu-latest, label: ubuntu-latest}
           - {platform: linux-x86_64, runner: ubuntu-latest, label: rockylinux-8, container: "rockylinux:8"}
