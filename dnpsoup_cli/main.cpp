@@ -34,6 +34,12 @@ bool fileExists(const string &filename)
 
 int main(int argc, char **argv)
 {
+  if(argc == 2 && string(argv[1]) == "--version") {
+    // one machine-readable line for the GUI and the Python SDK
+    std::cout << PROJECT_NAME << " " << PROJECT_VER
+              << " (input schema " << DNPSOUP_SCHEMA_VER << ")" << std::endl;
+    return 0;
+  }
   const string authors = "DNPSOUP authors";
   const string license_short_line = " Copyright (C) " + 
     to_string(LICENSE_START) + "-" + to_string(LICENSE_END) + " " +
@@ -51,6 +57,7 @@ int main(int argc, char **argv)
               << "dnpsoup_exec [configure_file] [output file]\n"
               << "or\n"
               << "dnpsoup_exec [spinsys_file] [pulseseq_file] [settings_file] [output file]\n"
+              << "dnpsoup_exec --version\n"
 							<< std::endl;
 		return 1;
 	}
