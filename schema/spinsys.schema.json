@@ -1,0 +1,492 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cyang019/dnpsoup-python/schema/v2/spinsys.schema.json",
+  "title": "DNPSOUP spin system",
+  "description": "Spins, interactions and relaxation.",
+  "x-dnpsoup-schema-version": "2.1.0",
+  "$defs": {
+    "CsaInteraction": {
+      "additionalProperties": false,
+      "description": "Nuclear chemical-shift anisotropy (principal values in ppm).",
+      "properties": {
+        "id": {
+          "description": "Label for referring to this interaction; the engine does not read it",
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "const": "csa",
+          "title": "Name",
+          "type": "string"
+        },
+        "entries": {
+          "$ref": "#/$defs/TensorEntries"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
+      ],
+      "title": "CsaInteraction",
+      "type": "object"
+    },
+    "CustomRelaxation": {
+      "additionalProperties": false,
+      "description": "Extra relaxation channel: sum of ``operator`` terms with time constant ``t`` (s).",
+      "properties": {
+        "operator": {
+          "items": {
+            "$ref": "#/$defs/RelaxationOperator"
+          },
+          "minItems": 1,
+          "title": "Operator",
+          "type": "array"
+        },
+        "t": {
+          "exclusiveMinimum": 0,
+          "title": "T",
+          "type": "number"
+        },
+        "scale": {
+          "title": "Scale",
+          "type": "number"
+        }
+      },
+      "required": [
+        "operator",
+        "t"
+      ],
+      "title": "CustomRelaxation",
+      "type": "object"
+    },
+    "DipolarInteraction": {
+      "additionalProperties": false,
+      "description": "Through-space dipolar coupling computed from spin coordinates.\n\n``hyperfine`` (electron-nucleus), ``dipole`` and ``throughspace`` are all\ncomputed the same way by the engine; the name documents intent.",
+      "properties": {
+        "id": {
+          "description": "Label for referring to this interaction; the engine does not read it",
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "enum": [
+            "dipole",
+            "hyperfine",
+            "throughspace"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "entries": {
+          "$ref": "#/$defs/TwoSpinEntries"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
+      ],
+      "title": "DipolarInteraction",
+      "type": "object"
+    },
+    "Euler": {
+      "additionalProperties": false,
+      "description": "ZYZ Euler angles in **radians**.",
+      "properties": {
+        "alpha": {
+          "default": 0.0,
+          "title": "Alpha",
+          "type": "number"
+        },
+        "beta": {
+          "default": 0.0,
+          "title": "Beta",
+          "type": "number"
+        },
+        "gamma": {
+          "default": 0.0,
+          "title": "Gamma",
+          "type": "number"
+        }
+      },
+      "title": "Euler",
+      "type": "object"
+    },
+    "RelaxationOperator": {
+      "additionalProperties": false,
+      "description": "Product operator ``scale * term1 * term2 * ...``.",
+      "properties": {
+        "scale": {
+          "title": "Scale",
+          "type": "number"
+        },
+        "terms": {
+          "items": {
+            "$ref": "#/$defs/RelaxationTerm"
+          },
+          "minItems": 1,
+          "title": "Terms",
+          "type": "array"
+        }
+      },
+      "required": [
+        "scale",
+        "terms"
+      ],
+      "title": "RelaxationOperator",
+      "type": "object"
+    },
+    "RelaxationTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "type": {
+          "enum": [
+            "+",
+            "-",
+            "x",
+            "y",
+            "z",
+            "i"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "RelaxationTerm",
+      "type": "object"
+    },
+    "ScalarEntries": {
+      "additionalProperties": false,
+      "properties": {
+        "id1": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id1",
+          "type": "integer"
+        },
+        "id2": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id2",
+          "type": "integer"
+        },
+        "value": {
+          "description": "J coupling in Hz",
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id1",
+        "id2",
+        "value"
+      ],
+      "title": "ScalarEntries",
+      "type": "object"
+    },
+    "ScalarInteraction": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Label for referring to this interaction; the engine does not read it",
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "const": "scalar",
+          "title": "Name",
+          "type": "string"
+        },
+        "entries": {
+          "$ref": "#/$defs/ScalarEntries"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
+      ],
+      "title": "ScalarInteraction",
+      "type": "object"
+    },
+    "ShieldingInteraction": {
+      "additionalProperties": false,
+      "description": "Electron g-tensor (principal values are g values).",
+      "properties": {
+        "id": {
+          "description": "Label for referring to this interaction; the engine does not read it",
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "const": "shielding",
+          "title": "Name",
+          "type": "string"
+        },
+        "entries": {
+          "$ref": "#/$defs/TensorEntries"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
+      ],
+      "title": "ShieldingInteraction",
+      "type": "object"
+    },
+    "Spin": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "t1",
+              "T1"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "t2",
+              "T2"
+            ]
+          }
+        }
+      ],
+      "description": "One spin. Coordinates are in \u00c5. Relaxation times are in seconds, written\n``t1``/``t2`` or ``T1``/``T2`` (one spelling of each).",
+      "properties": {
+        "type": {
+          "enum": [
+            "e",
+            "E",
+            "H",
+            "H1",
+            "h",
+            "h1",
+            "D",
+            "D1",
+            "d",
+            "d1",
+            "C13",
+            "c13",
+            "N14",
+            "n14",
+            "N15",
+            "n15",
+            "O17",
+            "o17",
+            "BulkH",
+            "HBulk"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        },
+        "z": {
+          "title": "Z",
+          "type": "number"
+        },
+        "t1": {
+          "exclusiveMinimum": 0,
+          "title": "T1",
+          "type": "number"
+        },
+        "T1": {
+          "exclusiveMinimum": 0,
+          "title": "T1",
+          "type": "number"
+        },
+        "t2": {
+          "exclusiveMinimum": 0,
+          "title": "T2",
+          "type": "number"
+        },
+        "T2": {
+          "exclusiveMinimum": 0,
+          "title": "T2",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "Spin",
+      "type": "object"
+    },
+    "TensorEntries": {
+      "additionalProperties": false,
+      "description": "Principal values (``x``, ``y``, ``z``) and orientation of a one-spin tensor.",
+      "properties": {
+        "id": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        },
+        "z": {
+          "title": "Z",
+          "type": "number"
+        },
+        "euler": {
+          "$ref": "#/$defs/Euler"
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "TensorEntries",
+      "type": "object"
+    },
+    "TwoSpinEntries": {
+      "additionalProperties": false,
+      "properties": {
+        "id1": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id1",
+          "type": "integer"
+        },
+        "id2": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Id2",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id1",
+        "id2"
+      ],
+      "title": "TwoSpinEntries",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "euler": {
+      "$ref": "#/$defs/Euler",
+      "description": "Molecule frame orientation (rad)"
+    },
+    "spins": {
+      "patternProperties": {
+        "^(0|[1-9][0-9]*)$": {
+          "$ref": "#/$defs/Spin"
+        }
+      },
+      "title": "Spins",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "interactions": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "csa": "#/$defs/CsaInteraction",
+            "dipole": "#/$defs/DipolarInteraction",
+            "hyperfine": "#/$defs/DipolarInteraction",
+            "scalar": "#/$defs/ScalarInteraction",
+            "shielding": "#/$defs/ShieldingInteraction",
+            "throughspace": "#/$defs/DipolarInteraction"
+          },
+          "propertyName": "name"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ShieldingInteraction"
+          },
+          {
+            "$ref": "#/$defs/CsaInteraction"
+          },
+          {
+            "$ref": "#/$defs/DipolarInteraction"
+          },
+          {
+            "$ref": "#/$defs/ScalarInteraction"
+          }
+        ]
+      },
+      "title": "Interactions",
+      "type": "array"
+    },
+    "irradiation": {
+      "description": "Spin types that microwave/RF components act on",
+      "items": {
+        "enum": [
+          "e",
+          "E",
+          "H",
+          "H1",
+          "h",
+          "h1",
+          "D",
+          "D1",
+          "d",
+          "d1",
+          "C13",
+          "c13",
+          "N14",
+          "n14",
+          "N15",
+          "n15",
+          "O17",
+          "o17",
+          "BulkH",
+          "HBulk"
+        ],
+        "type": "string"
+      },
+      "title": "Irradiation",
+      "type": "array"
+    },
+    "spin-groups": {
+      "items": {
+        "items": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "title": "Spin-Groups",
+      "type": "array"
+    },
+    "custom-relaxation": {
+      "items": {
+        "$ref": "#/$defs/CustomRelaxation"
+      },
+      "title": "Custom-Relaxation",
+      "type": "array"
+    }
+  },
+  "type": "object"
+}

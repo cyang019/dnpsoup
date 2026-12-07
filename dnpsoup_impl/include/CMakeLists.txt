@@ -4,6 +4,7 @@ target_sources(dnpsoup_core
   "${CMAKE_CURRENT_LIST_DIR}/dnpsoup_core/constants.h"
   "${CMAKE_CURRENT_LIST_DIR}/dnpsoup_core/common.h"
   "${CMAKE_CURRENT_LIST_DIR}/dnpsoup_core/errors.h"
+  "${CMAKE_CURRENT_LIST_DIR}/dnpsoup_core/input_schema.h"
   "${CMAKE_CURRENT_LIST_DIR}/dnpsoup_core/spin_physics_components/spin.h"
   "${CMAKE_CURRENT_LIST_DIR}/dnpsoup_core/spin_physics_components/rotation/Euler.h"
   "${CMAKE_CURRENT_LIST_DIR}/dnpsoup_core/spin_physics_components/rotation/Quaternion.h"

@@ -27,6 +27,11 @@ configure_file(${CMAKE_CURRENT_LIST_DIR}/configure_dnpsoup.h.in ${PROJECT_BINARY
 message( STATUS "configure_dnpsoup.h => ${PROJECT_BINARY_DIR}" )
 include_directories(${PROJECT_BINARY_DIR})
 
+# Input validation: the JSON Schemas in schema/ are compiled into dnpsoup_core.
+include(cmake/jsoncons.cmake)
+include(cmake/embed_schemas.cmake)
+dnpsoup_embed_schemas(${PROJECT_BINARY_DIR}/dnpsoup_schemas.h)
+
 #if(USE_EMCC)
   #message(STATUS "build OpenBLAS from source...")
   #set(OpenBLAS_VERSION "0.3.7")

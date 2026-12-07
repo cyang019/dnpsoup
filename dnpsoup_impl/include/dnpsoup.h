@@ -5,6 +5,7 @@
 #include "dnpsoup_core/constants.h"
 #include "dnpsoup_core/common.h"
 #include "dnpsoup_core/errors.h"
+#include "dnpsoup_core/input_schema.h"
 #include "dnpsoup_core/powder/ZCW.h"
 #include "dnpsoup_core/spin_physics_components/rotation/Euler.h"
 #include "dnpsoup_core/spin_physics_components/rotation/Quaternion.h"

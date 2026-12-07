@@ -14,6 +14,9 @@ add_executable(test_dnpsoup_core ${SRCS})
 
 set(USE_COVERAGE OFF)
 
+target_compile_definitions(test_dnpsoup_core PRIVATE
+  DNPSOUP_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples")
+
 target_link_libraries(
   test_dnpsoup_core
   dnpsoup_core
