@@ -13,6 +13,42 @@
 using namespace std;
 using namespace dnpsoup;
 
+namespace {
+  template<typename Hardware>
+  vector<Hardware> fieldProfileRange(const nlohmann::json &range)
+  {
+    const double begin = range.at("begin").get<double>();
+    const double end = range.at("end").get<double>();
+    double step = range.at("step").get<double>();
+    if(!std::isfinite(begin) || !std::isfinite(end) || !std::isfinite(step)
+        || end < begin || step < 0.0){
+      throw runtime_error("FieldProfile needs a finite, ascending range and non-negative step.");
+    }
+    if(begin == end){
+      return {Hardware(begin)};
+    }
+    if(step < eps){
+      step = (end - begin) / 99.0;
+    }
+    if(!std::isfinite(step)){
+      throw runtime_error("FieldProfile range step exceeds floating-point limits.");
+    }
+    vector<Hardware> values;
+    for(double value = begin; value < end + eps; ){
+      values.emplace_back(value);
+      if(value >= end){
+        break;
+      }
+      const double next = value + step;
+      if(next <= value){
+        throw runtime_error("FieldProfile range step is too small to advance.");
+      }
+      value = next;
+    }
+    return values;
+  }
+}
+
 
 void dnpsoup_exec_internal(
     const nlohmann::json &spinsys_js,
@@ -133,8 +169,8 @@ void dnpsoup_exec_internal(
         sampling_step_size = j_task["sampling_step_size"].get<uint64_t>();
       }
       std::cout << "sampling step size: " << sampling_step_size << std::endl;
-		  auto results = DnpRunner::calcBuildUp(magnet, gyrotron, probe,
-		  	spinsys, seq, acq_t, euler);
+      auto results = DnpRunner::calcBuildUp(magnet, gyrotron, probe,
+          spinsys, seq, acq_t, euler, false, sampling_step_size);
 
       std::ofstream result_stream;
 	    result_stream.exceptions(std::ios::failbit | std::ios::badbit);
@@ -159,8 +195,10 @@ void dnpsoup_exec_internal(
     if(j["euler_scheme"].find("zcw") != j["euler_scheme"].end()){
       std::uint64_t cnt_gamma = 1;
       if(j["euler_scheme"].find("gamma_cnt") != j["euler_scheme"].end()) {
+        if(j["euler_scheme"].find("sphere") == j["euler_scheme"].end()){
+          throw runtime_error("euler_scheme.gamma_cnt requires sphere.");
+        }
         cnt_gamma = j["euler_scheme"]["gamma_cnt"].get<uint64_t>();
-        cout << "ZCW 3 angles...\n";
       }
       auto zcw_input = j["euler_scheme"]["zcw"].get<uint64_t>();
       if(j["euler_scheme"].find("sphere") != j["euler_scheme"].end()) {
@@ -176,6 +214,9 @@ void dnpsoup_exec_internal(
             eulers = getZCWAnglesSTEP(zcw_input, cnt_gamma, PowderSphere::octant);
             break;
           default:
+            if(j["euler_scheme"].find("gamma_cnt") != j["euler_scheme"].end()){
+              throw runtime_error("euler_scheme.gamma_cnt requires sphere to be 0, 1, or 2.");
+            }
             eulers = getZCWAngles(zcw_input);
             break;
         }
@@ -306,18 +347,7 @@ void dnpsoup_exec_internal(
 		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
 		}
     else if(sweep_js.find("field range") != sweep_js.end()){
-      vector<Magnet> magnets;
-      double f_beg = sweep_js["field range"]["begin"].get<double>();
-      double f_end = sweep_js["field range"]["end"].get<double>();
-      double f_step = sweep_js["field range"]["step"].get<double>();
-      if(std::abs(f_step) < eps){
-        f_step = (f_end - f_beg)/99;
-      }
-      double f_temp = f_beg;
-      while(f_temp < f_end + eps){
-        magnets.push_back(Magnet(f_temp));
-        f_temp += f_step;
-      }
+      auto magnets = fieldProfileRange<Magnet>(sweep_js["field range"]);
 			auto gyrotron = Gyrotron(j);
 		  result = DnpRunner::calcFieldProfile(magnets, gyrotron, probe,
 		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
@@ -333,18 +363,7 @@ void dnpsoup_exec_internal(
 		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);
 		}
     else if(sweep_js.find("emr range") != sweep_js.end()){
-      vector<Gyrotron> emrs;
-      double emr_beg = sweep_js["emr range"]["begin"].get<double>();
-      double emr_end = sweep_js["emr range"]["end"].get<double>();
-      double emr_step = sweep_js["emr range"]["step"].get<double>();
-      if(std::abs(emr_step) < eps){
-        emr_step = (emr_end - emr_beg)/99;
-      }
-      double emr_temp = emr_beg;
-      while(emr_temp < emr_end + eps){
-        emrs.push_back(Gyrotron(emr_temp)); 
-        emr_temp += emr_step;
-      }
+      auto emrs = fieldProfileRange<Gyrotron>(sweep_js["emr range"]);
 			auto magnet = Magnet(j);
 		  result = DnpRunner::calcFieldProfile(magnet, emrs, probe,
 		  	spinsys, seq, acq_t, eulers, ncores, simple_averaging);

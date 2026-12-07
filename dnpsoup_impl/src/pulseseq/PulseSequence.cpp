@@ -300,6 +300,9 @@ namespace pulseseq{
         auto comp = Component();
         for(auto &[emr_name_str, emr_js] : comp_emrs_js.items()){
           auto emr_name = toSpinType(emr_name_str);
+          if(comp.find(emr_name) != comp.end()){
+            throw PulseSequenceError("Duplicate spin channel " + emr_name_str + " in " + comp_name);
+          }
           const std::string err_str_postfix = 
             " not found for " + emr_name_str + " of " + comp_name;
           

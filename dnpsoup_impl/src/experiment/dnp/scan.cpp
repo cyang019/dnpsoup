@@ -200,6 +200,9 @@ namespace dnpsoup {
 
   bool operator<(const ScanValueType &lhs, const ScanValueType &rhs)
   {
+    if(!lhs.isReal() && !rhs.isReal()){
+      return lhs.getSizeValue() < rhs.getSizeValue();
+    }
     return lhs.getRealValue() < rhs.getRealValue();
   }
   // class ScanValueType
@@ -235,11 +238,27 @@ namespace dnpsoup {
 
   vector<ScanValueType> Range::values() const
   {
+    if(stop_ < start_){
+      throw InputError("Scan range end is before begin.");
+    }
+    if(start_.isReal() && (!std::isfinite(start_.getRealValue())
+        || !std::isfinite(stop_.getRealValue()) || !std::isfinite(step_.getRealValue())
+        || (start_ < stop_ && step_.getRealValue() <= 0.0))){
+      throw InputError("Scan needs a finite range and a positive effective step.");
+    }
     vector<ScanValueType> results;
     ScanValueType val = start_;
     while(val < stop_){
       results.push_back(val);
-      val += step_;
+      if(!val.isReal() && step_.getSizeValue() >= stop_.getSizeValue() - val.getSizeValue()){
+        break;
+      }
+      ScanValueType next = val;
+      next += step_;
+      if(!(val < next)){
+        throw InputError("Scan range step is too small to advance.");
+      }
+      val = next;
     }
     return results;
   }
