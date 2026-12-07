@@ -154,7 +154,6 @@
     },
     "task details": {
       "type": "EmrLength",
-      "spin": "",
       "name": "loop",
       "range": {
         "begin": 10,

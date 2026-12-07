@@ -154,7 +154,6 @@
     },
     "task details": {
       "type": "EmrLength",
-      "spin": "",
       "name": "d",
       "range": {
         "begin": 2000,
