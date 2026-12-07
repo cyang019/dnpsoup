@@ -57,9 +57,9 @@ DNP relies on the transfer of electron polarization (typically from an organic b
 
 ### Prebuilt Binaries
 
-Each [release](https://github.com/cyang019/dnpsoup/releases) has a `dnpsoup-<version>-<platform>.tar.gz` for macOS (arm64, x86_64) and Linux x86_64 (glibc 2.28 or newer), plus `SHA256SUMS`. Extract it and run `dnpsoup_exec` from that folder; keep the libraries next to it. `dnpsoup_exec --version` prints the engine and input schema versions.
+Each [release](https://github.com/cyang019/dnpsoup/releases) has a `dnpsoup-<version>-<platform>.tar.gz` for macOS (arm64, x86_64) and Linux x86_64 (glibc 2.28 or newer), plus `SHA256SUMS`. Extract it and run `dnpsoup_exec` from that folder; keep the libraries next to it. `dnpsoup_exec --version` prints the engine and input schema versions. From 0.2.1 on, the macOS bundles are signed with a Developer ID and notarized by Apple, so they also run when downloaded in a browser; the first run needs an internet connection for macOS to check the notarization.
 
-To publish a release, set `project(VERSION)` in `CMakeLists.txt` and push a matching tag `v<version>`. The `release` workflow builds, tests and uploads the bundles.
+To publish a release, set `project(VERSION)` in `CMakeLists.txt` and push a matching tag `v<version>`. The `release` workflow builds, signs and notarizes (macOS), tests and uploads the bundles. Signing uses the secrets `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER_ID` of the repository's `release` environment, which only `v*` tags can use.
 
 ### Download
 
