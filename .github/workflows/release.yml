@@ -39,7 +39,7 @@ jobs:
             # glibc 2.28: runs on RHEL/Rocky/Alma 8, Ubuntu 20.04 and newer
             container: quay.io/pypa/manylinux_2_28_x86_64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -94,7 +94,7 @@ jobs:
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
           path: dist/${{ steps.bundle.outputs.name }}.tar.gz
@@ -118,11 +118,11 @@ jobs:
       - name: Install test tools (Rocky Linux)
         if: matrix.container
         run: dnf install -y cmake git tar gzip
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: tests/test_cli.cmake
           sparse-checkout-cone-mode: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.platform }}
           path: dist
@@ -142,7 +142,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
