@@ -11,11 +11,15 @@ DOI: [10.1016/j.jmr.2021.107107](https://doi.org/10.1016/j.jmr.2021.107107)
 
 please email `yangcnju@gmail` for questions or suggestions.
 
-## Graphical User Interface for Input Preparation
+## Companion Projects
 
-**dnpsoup_gui** is a graphical user interface that helps generating simulation inputs:
+**dnpsoup-gui** is a graphical user interface that helps generating simulation inputs:
 
-[https://github.com/cyang019/dnpsoup_gui](https://github.com/cyang019/dnpsoup_gui)
+[https://github.com/cyang019/dnpsoup-gui](https://github.com/cyang019/dnpsoup-gui)
+
+**dnpsoup-python** is a Python SDK for building and validating simulation inputs, running `dnpsoup_exec` and reading its results. It also maintains the JSON Schema for input files that the engine, the GUI and the SDK share:
+
+[https://github.com/cyang019/dnpsoup-python](https://github.com/cyang019/dnpsoup-python)
 
 --------
 ## Table of Contents
