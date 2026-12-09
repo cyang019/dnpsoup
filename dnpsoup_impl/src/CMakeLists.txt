@@ -37,7 +37,5 @@ target_sources(dnpsoup_core
   "${CMAKE_CURRENT_LIST_DIR}/experiment/hardware.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/experiment/progress.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/experiment/dnp/scan.cpp"
-  PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/dnpsoup_api.cpp"
   )
 
