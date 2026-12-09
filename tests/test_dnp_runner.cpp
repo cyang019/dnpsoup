@@ -36,8 +36,6 @@ namespace {
       p.set("delay", std::move(uptr_sec));
       std::vector<std::string> seq_names = { "delay" };
       p.set(seq_names);
-      std::ostringstream buffer;
-      buffer << p;
 
       auto magnet = dnpsoup::Magnet(9.402);
       // Hz
@@ -47,7 +45,15 @@ namespace {
 
       auto res = dnpsoup::DnpRunner::calcEigenValues(
           magnet, gyrotron, probe, spins,
-          buffer.str(), ::dnpsoup::Euler<>(320.0/180.0*pi, 141.0/180.0*pi, 80.0/180.0*pi));
+          p, ::dnpsoup::Euler<>(320.0/180.0*pi, 141.0/180.0*pi, 80.0/180.0*pi));
+
+      ASSERT_FALSE(res.empty());
+      for(const auto &vals : res){
+        ASSERT_FALSE(vals.empty());
+        for(auto val : vals){
+          EXPECT_TRUE(std::isfinite(val));
+        }
+      }
 
       std::ofstream ofss("eigen_values.log");
       ofss << "EigenValues:\n";
@@ -87,23 +93,24 @@ namespace {
       p.set("cw", std::move(uptr_sec));
       std::vector<std::string> seq_names = { "cw" };
       p.set(seq_names);
-      std::ostringstream buffer;
-      buffer << p;
 
       auto res = dnpsoup::DnpRunner::calcIntensity(
           magnet, gyrotron, probe, spins, 
-          buffer.str(), 
+          p, 
           SpinType::H, dnpsoup::Euler<>(0.0,0.0,0.0));
       std::cout << "Intensity with DNP: " << res << std::endl;
 
       c[SpinType::e].freq = 0.0;
       p.set("emr", c);
-      std::ostringstream buffer2;
-      buffer2 << p;
       auto res2 = dnpsoup::DnpRunner::calcIntensity(
-          magnet, gyrotron, probe, spins, buffer2.str(),
+          magnet, gyrotron, probe, spins, p,
           SpinType::H, dnpsoup::Euler<>(0.0,0.0,0.0));
       std::cout << "Intensity without radiation: " << res2 << std::endl;
+      EXPECT_TRUE(std::isfinite(res));
+      const double eq = dnpsoup::DnpRunner::calcIntensity(
+          magnet, gyrotron, probe, spins, dnpsoup::PulseSequence(),
+          SpinType::H, dnpsoup::Euler<>(0.0,0.0,0.0));
+      EXPECT_NEAR(res2, eq, 1.0e-9 * std::abs(eq));
     }
 
     TEST(TestDnpsoup, SEPowder){
@@ -132,18 +139,16 @@ namespace {
       p.set("cw", std::move(uptr_sec));
       std::vector<std::string> seq_names = { "cw" };
       p.set(seq_names);
-      std::ostringstream buffer;
-      buffer << p;
 
       auto eulers = dnpsoup::getZCWAngles(2);
       auto res = dnpsoup::DnpRunner::calcPowderIntensity(
           magnet, gyrotron, probe, spins, 
-          buffer.str(), 
+          p, 
           SpinType::H, eulers);
       std::cout << "Intensity with DNP sequential: " << res << std::endl;
       auto res_concurrent = dnpsoup::DnpRunner::calcPowderIntensity(
           magnet, gyrotron, probe, spins, 
-          buffer.str(), 
+          p, 
           SpinType::H, eulers, 4);
       ASSERT_DOUBLE_EQ(res, res_concurrent);
 
@@ -151,12 +156,15 @@ namespace {
 
       c[SpinType::e].freq = 0.0;
       p.set("emr", c);
-      std::ostringstream buffer2;
-      buffer2 << p;
       auto res2 = dnpsoup::DnpRunner::calcPowderIntensity(
-          magnet, gyrotron, probe, spins, buffer2.str(),
+          magnet, gyrotron, probe, spins, p,
           SpinType::H, eulers);
       std::cout << "Intensity without radiation: " << res2 << std::endl;
+      EXPECT_TRUE(std::isfinite(res));
+      const double eq = dnpsoup::DnpRunner::calcPowderIntensity(
+          magnet, gyrotron, probe, spins, dnpsoup::PulseSequence(),
+          SpinType::H, eulers);
+      EXPECT_NEAR(res2, eq, 1.0e-9 * std::abs(eq));
     }
     
 #ifdef ENABLEFP
@@ -183,8 +191,6 @@ namespace {
       p.set("cw", std::move(uptr_sec));
       std::vector<std::string> seq_names = { "cw" };
       p.set(seq_names);
-      std::ostringstream buffer;
-      buffer << p;
 
       std::vector<dnpsoup::Magnet> fields;
       for(int i = 0; i < 30; ++i){
@@ -198,7 +204,7 @@ namespace {
       auto eulers = dnpsoup::getZCWAngles(2); 
       auto res = dnpsoup::DnpRunner::calcFieldProfile(
           fields, gyrotron, probe, spins, 
-          buffer.str(), 
+          p, 
           SpinType::H, eulers);
       std::cout << "Field Profile with DNP: ";
       for(auto f : res){
@@ -208,10 +214,8 @@ namespace {
 
       c[SpinType::e].freq = 0.0;
       p.set("emr", c);
-      std::ostringstream buffer2;
-      buffer2 << p;
       auto res2 = dnpsoup::DnpRunner::calcFieldProfile(
-          fields, gyrotron, probe, spins, buffer2.str(),
+          fields, gyrotron, probe, spins, p,
           SpinType::H, eulers);
       std::cout << "Field Profile without radiation: ";
       for(auto f : res2){
@@ -249,8 +253,6 @@ namespace {
       std::vector<std::string> seq_names = { "cw" };
       p.set(seq_names);
       std::cout << "CW Pulse Sequence:\n" << p << std::endl;
-      std::ostringstream buffer;
-      buffer << p;
 
       auto magnet = dnpsoup::Magnet(9.4);
       auto gyrotron = dnpsoup::Gyrotron(300.0e9);
@@ -258,18 +260,21 @@ namespace {
 
       auto res = dnpsoup::DnpRunner::calcIntensity(
           magnet, gyrotron, probe, spins, 
-          buffer.str(), 
+          p, 
           SpinType::H, dnpsoup::Euler<>(0.0,0.0,0.0));
       std::cout << "Intensity with DNP: " << res << std::endl;
 
       c[SpinType::e].freq = 0.0;
       p.set("emr", c);
-      std::ostringstream buffer2;
-      buffer2 << p;
       auto res2 = dnpsoup::DnpRunner::calcIntensity(
-          magnet, gyrotron, probe, spins, buffer2.str(),
+          magnet, gyrotron, probe, spins, p,
           SpinType::H, dnpsoup::Euler<>(0.0,0.0,0.0));
       std::cout << "Intensity without radiation: " << res2 << std::endl;
+      EXPECT_TRUE(std::isfinite(res));
+      const double eq = dnpsoup::DnpRunner::calcIntensity(
+          magnet, gyrotron, probe, spins, dnpsoup::PulseSequence(),
+          SpinType::H, dnpsoup::Euler<>(0.0,0.0,0.0));
+      EXPECT_NEAR(res2, eq, 1.0e-9 * std::abs(eq));
     }
 } // namespace dnpsoup
 

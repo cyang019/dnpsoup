@@ -6,20 +6,8 @@
 namespace dnpsoup {
   bool isSpinTypeStr(const std::string &s)
   {
-    const std::vector<std::string> candidates = {
-      "e", "E", 
-      "H", "H1", "h", "h1",
-      "D", "D2", "d", "d2",
-      "C13", "c13",
-      "N14", "n14",
-      "N15", "n15",
-      "O17", "o17",
-      "BulkH", "HBulk"
-    };
-    for(const auto &name : candidates){
-      if(s == name) return true;
-    }
-    return false;
+    // One list of names: the ones toSpinType knows (and the input schema allows).
+    return toSpinType(s) != SpinType::Null;
   }
 
   SpinType toSpinType(const std::string &s)
@@ -125,8 +113,8 @@ namespace dnpsoup {
         return 3;
       case SpinType::N15:
         return 2;
-      case SpinType::O17:
-        return 10;
+      case SpinType::O17:   // I = 5/2
+        return 6;
       default: return 2;
     }
   }

@@ -238,6 +238,20 @@ namespace DnpRunner {
       /// via MasterEqTerms static case (MAS=0)
       // --------------------------------------------------------
       if(!has_mas) {
+        if(ignore_all_power) {
+          // As in the MAS branch: same timing, every irradiation switched off.
+          std::vector<std::pair<pulseseq::Name, SpinType>> emrs;
+          for(const auto &[name, comp] : *seq.getPtrComponents()) {
+            for(const auto &[t, emr] : comp) {
+              emrs.emplace_back(name, t);
+            }
+          }
+          for(const auto &[name, t] : emrs) {
+            seq.setEmrFreq(name, t, 0.0);
+            seq.setEmrPhase(name, t, 0.0);
+            seq.setEmrOffset(name, t, 0.0);
+          }
+        }
 #ifndef NDEBUG
         cout << "entering genMasterEqTerms()..." << endl;
 #endif
