@@ -664,7 +664,7 @@ namespace dnpsoup {
           //    EvolutionCacheElement(
           //      std::move(scaling_factor), std::move(rho_eq_super))); 
           //rho_evolve_super = rho_eq_super;
-          if ((counter % sampling_step_size) == 0) {
+          if (((counter + 1) % sampling_step_size) == 0) {  // the n-th, 2n-th, ... step
             double result = ::dnpsoup::projectionNorm(
                 rho_evolve_super, acq_mat_super).real();
             results.push_back(make_pair(t0 + t, result/result_ref));
@@ -685,7 +685,7 @@ namespace dnpsoup {
           //    rotate_mat_super, rotate_mat_super_inv);
           rho_evolve_super = evolve(rho_evolve_super, 
               cache_rho[idx], cache_scaling_factor[idx]);
-          if ((counter % sampling_step_size) == 0) {
+          if (((counter + 1) % sampling_step_size) == 0) {
             double result = ::dnpsoup::projectionNorm(
                 rho_evolve_super, acq_mat_super).real();
             results.push_back(make_pair(t0 + t, result/result_ref));

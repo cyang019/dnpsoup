@@ -727,7 +727,7 @@ namespace DnpRunner {
                 scaling_factor,
                 rotate_mat_super, rotate_mat_super_inv);
             t += inc * static_cast<double>(mas_inc_cnt);
-            if ((counter % sampling_step_size) == 0) {
+            if (((counter + 1) % sampling_step_size) == 0) {  // the n-th, 2n-th, ... step
               double val = ::dnpsoup::projectionNorm(
                   rho0_evolve_super, acq_mat_super).real();
               results.push_back(make_pair(t, val));
