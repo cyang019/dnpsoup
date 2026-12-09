@@ -1,0 +1,76 @@
+name: Tests
+
+# Builds the engine with coverage, runs the unit tests and the CLI smoke test
+# (ctest), and reports line, branch and function coverage of dnpsoup_impl,
+# dnpsoup_cli and the matrix library. The release workflow only runs the
+# smoke test on each bundle.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libopenblas-dev liblapacke-dev
+          pipx install gcovr
+      - name: Configure with coverage
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON \
+            -DCMAKE_CXX_FLAGS="-O1 --coverage" \
+            -DCMAKE_EXE_LINKER_FLAGS=--coverage -DCMAKE_SHARED_LINKER_FLAGS=--coverage
+      - run: cmake --build build --parallel 4
+      - name: Unit tests and CLI smoke test
+        run: ctest --test-dir build --output-on-failure
+      - name: Coverage report
+        run: |
+          mkdir -p coverage
+          # build/CMakeFiles holds CMake's compiler check, not engine code.
+          gcovr --root . --object-directory build \
+            --gcov-exclude-directories 'build/CMakeFiles/' \
+            --filter 'dnpsoup_impl/' --filter 'dnpsoup_cli/' --filter 'matrix/matrix_impl/' \
+            --exclude '.*/json\.hpp$' \
+            --gcov-ignore-parse-errors=negative_hits.warn_once_per_file \
+            --print-summary \
+            --json-summary coverage/summary.json \
+            --html-details coverage/index.html
+      - name: Coverage summary
+        run: |
+          python3 - coverage/summary.json >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import collections, json, sys
+          d = json.load(open(sys.argv[1]))
+          print("### Coverage\n")
+          print("| | Covered | % |\n|---|---|---|")
+          for k, label in (("line", "lines"), ("branch", "branches"), ("function", "functions")):
+              print(f"| {label} | {d[k + '_covered']} / {d[k + '_total']} | {d[k + '_percent']}% |")
+          areas = collections.defaultdict(lambda: [0, 0])
+          for f in d["files"]:
+              parts = f["filename"].split("/")
+              if parts[:2] == ["dnpsoup_impl", "src"]:
+                  key = "/".join(parts[:3])
+              elif parts[:2] == ["dnpsoup_impl", "include"]:
+                  key = "dnpsoup_impl/include"
+              else:
+                  key = parts[0]
+              areas[key][0] += f["line_covered"]
+              areas[key][1] += f["line_total"]
+          print("\n| Area | Lines covered | % |\n|---|---|---|")
+          for key, (c, t) in sorted(areas.items(), key=lambda kv: -kv[1][1]):
+              if t:
+                  print(f"| `{key}` | {c} / {t} | {100 * c / t:.1f}% |")
+          EOF
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-html
+          path: coverage/
