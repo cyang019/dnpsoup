@@ -10,6 +10,7 @@ the experimental settings, and DNPSOUP computes the nuclear polarization enhance
 from one or more electrons: for example a field profile, a buildup curve or a
 scan of a pulse parameter, with or without magic angle spinning (MAS).
 
+Source code: [github.com/cyang019/dnpsoup](https://github.com/cyang019/dnpsoup) ·
 DOI: [10.1016/j.jmr.2021.107107](https://doi.org/10.1016/j.jmr.2021.107107) ·
 Questions and suggestions: `yangcnju@gmail.com`
 
