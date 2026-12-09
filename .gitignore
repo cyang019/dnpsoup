@@ -24,6 +24,7 @@ tags
 # emcc outputs
 **/*.js
 **/*.html
+!_includes/*.html
 **/*.wasm
 **/*.bc
 
