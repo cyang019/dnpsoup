@@ -158,21 +158,6 @@ The output file starts with a `#` line naming the task, followed by the result: 
 number for an Intensity task, or one line per point for a field profile, buildup or scan. `dnpsoup_exec` exits with a non-zero status
 and an error message if the input is invalid, and then leaves the output file alone.
 
-### Expect long run times
-
-Most simulations take a while, especially field profiles with powder averaging: every
-field point is simulated for every powder orientation, twice (with and without
-microwaves) to compute the enhancement. Larger spin systems, more powder orientations
-and smaller MAS increments all add to the run time.
-
-- Start with a coarse sweep and a small `zcw` powder set, then refine.
-- Set `"ncores"` in `settings` to use more cores, and set `OMP_NUM_THREADS=1` (for
-  example in your `.bashrc`) so the linear algebra library doesn't start threads of its own.
-- Progress (percentage, elapsed time, estimated time left) prints every 10 s; change
-  the interval with `DNPSOUP_PROGRESS_INTERVAL=<seconds>`, or set it to 0 to turn it off.
-  Field profiles write each finished point to the output file, so a stopped run keeps
-  the points it finished.
-
 ## Input files
 
 An input file has three parts: `spinsys` (the spins, their positions and relaxation
