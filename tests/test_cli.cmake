@@ -214,3 +214,71 @@ foreach(alias IN ITEMS ChirpPulse chirp-pulse)
     "\"type\":\"${alias}\", \"span\":1e6, \"spin type\":\"e\"" chirp "${config}")
   run_case("chirp_${alias}" "${chirp}" 0)
 endforeach()
+
+# The powder and scan tasks: each must run and write one row per point.
+set(two_eulers [=["eulers":[{"alpha":0, "beta":0, "gamma":0}, {"alpha":0.5, "beta":1.2, "gamma":0}], "ncores":2,]=])
+foreach(task IN ITEMS PowderBuildUp PowderBuildUpEnhancement)
+  string(REPLACE "${intensity_settings}"
+    "\"task\":\"${task}\", ${two_eulers} \"task details\":{\"sampling_step_size\":1},"
+    "${task}_input" "${config}")
+  run_case("${task}" "${${task}_input}" 0)
+  if(NOT ${task}_rows EQUAL buildup_rows)
+    message(FATAL_ERROR "Expected ${task} to sample like BuildUp (${buildup_rows} rows), got ${${task}_rows}")
+  endif()
+endforeach()
+file(STRINGS "${TEST_DIR}/PowderBuildUpEnhancement.result" enhancement_rows REGEX "^[^#]")
+list(GET enhancement_rows 0 first_enhancement)
+if(NOT first_enhancement MATCHES "^0,(1|0\\.99999999[0-9]*|1\\.00000000[0-9]*)$")
+  message(FATAL_ERROR "A build-up enhancement starts at 1, got [${first_enhancement}]")
+endif()
+
+# Field-profile ranges include an end that lies on the step grid, however
+# the steps round, and stop before one that does not.
+foreach(case IN ITEMS
+    "field_on_grid|\"field range\":{\"begin\":9.33,\"end\":9.34,\"step\":0.005}|3"
+    "field_off_grid|\"field range\":{\"begin\":9.33,\"end\":9.342,\"step\":0.005}|3"
+    "emr_on_grid|\"emr range\":{\"begin\":262.94e9,\"end\":263e9,\"step\":5e6}|13")
+  string(REPLACE "|" ";" parts "${case}")
+  list(GET parts 0 name)
+  list(GET parts 1 sweep)
+  list(GET parts 2 expected)
+  string(REPLACE [=["fields":[9.33, 9.34]]=] "${sweep}" fp_range "${fp_nested_config}")
+  run_case("fp_${name}" "${fp_range}" 0)
+  if(NOT fp_${name}_rows EQUAL expected)
+    message(FATAL_ERROR "Expected ${expected} points for ${sweep}, got ${fp_${name}_rows}")
+  endif()
+endforeach()
+file(STRINGS "${TEST_DIR}/fp_emr_on_grid.result" emr_rows REGEX "^[^#]")
+list(GET emr_rows -1 emr_last)
+if(NOT emr_last MATCHES "^263000000000,")
+  message(FATAL_ERROR "Expected the emr range to end exactly at 263 GHz, got [${emr_last}]")
+endif()
+
+foreach(scan IN ITEMS phase length)
+  if(scan STREQUAL "phase")
+    set(details [=["type":"EmrPhase", "spin":"e", "name":"mw", "range":{"begin":0, "end":3, "step":1}]=])
+  else()
+    set(details [=["type":"EmrLength", "name":"drive", "range":{"begin":2, "end":8, "step":3}]=])
+  endif()
+  string(REPLACE "${intensity_settings}"
+    "\"task\":\"scan1d\", ${two_eulers} \"task details\":{${details}},"
+    "scan_${scan}" "${config}")
+  run_case("scan_${scan}" "${scan_${scan}}" 0)
+endforeach()
+if(NOT scan_phase_rows EQUAL 3 OR NOT scan_length_rows EQUAL 2)
+  message(FATAL_ERROR "Expected 3 phase and 2 length scan points, got ${scan_phase_rows} and ${scan_length_rows}")
+endif()
+
+string(REPLACE "${intensity_settings}"
+  "\"task\":\"scan2d\", ${two_eulers} \"task details\":{\"type1\":\"EmrPhase\", \"spin1\":\"e\", \"name1\":\"mw\", \"range1\":{\"begin\":0, \"end\":2, \"step\":1}, \"type2\":\"GammaB1\", \"spin2\":\"e\", \"name2\":\"mw\", \"range2\":{\"begin\":1e6, \"end\":4e6, \"step\":1e6}},"
+  scan_2d "${config}")
+run_case(scan_2d "${scan_2d}" 0)
+if(NOT scan_2d_rows EQUAL 6)
+  message(FATAL_ERROR "Expected a 2 x 3 scan2d grid, got ${scan_2d_rows} rows")
+endif()
+
+string(REPLACE [=["type":"EmrPhase"]=] [=["type":"Field"]=] scan_unknown "${scan_phase}")
+run_case(scan_unknown "${scan_unknown}" 1)
+if(NOT scan_unknown_log MATCHES "task details/type: 'Field' is not a valid enum value")
+  message(FATAL_ERROR "Expected the schema to reject an unknown scan type")
+endif()
