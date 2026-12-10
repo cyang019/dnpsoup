@@ -185,6 +185,49 @@ namespace {
       }
     }
 
+    // Isotropic spins with no couplings, so spinning changes nothing. Four
+    // of them make a Hilbert space of 16, where the MAS intensity combines
+    // its stored terms in chunks of 32 instead of 128.
+    SpinSys uncoupledIsotropicSpins(int count){
+      auto spins = SpinSys();
+      const SpinType types[] = {SpinType::e, SpinType::H, SpinType::e, SpinType::H};
+      for(int i = 0; i < count; ++i){
+        const auto id = dnpsoup::SpinId(i + 1);
+        spins.addSpin(i + 1, types[i], 0.0, 0.0, 3.0 * i, false);
+        if(types[i] == SpinType::e){
+          spins.setShielding(id, 2.0023, 2.0023, 2.0023, dnpsoup::Euler<>(0.0, 0.0, 0.0));
+          spins.setT1(id, 1.0e-3);
+          spins.setT2(id, 2.0e-6);
+        } else {
+          spins.setCsa(id, 0.0, 0.0, 0.0, dnpsoup::Euler<>(0.0, 0.0, 0.0));
+          spins.setT1(id, 1.0);
+          spins.setT2(id, 4.0e-3);
+        }
+      }
+      spins.irradiateOn(SpinType::e);
+      spins.acquireOn(SpinType::e);
+      return spins;
+    }
+
+    TEST(TestMas, SpinningOverSeveralRotorPeriodsLeavesIsotropicSpinsUnchanged){
+      // 1.5 rotor periods: the MAS intensity combines one whole period and
+      // a remainder, which shorter sequences never reach.
+      const auto rotor = static_cast<std::uint64_t>(
+          std::round(1.0 / (mas_probe.mas_frequency * increment)));
+      const auto seq = cw(1.0e6, 3 * rotor / 2);
+      for(int count : {1, 4}){
+        SCOPED_TRACE(count);
+        const auto spins = uncoupledIsotropicSpins(count);
+        const double eq = equilibrium(static_probe, spins, SpinType::e);
+        const double still = dnpsoup::DnpRunner::calcIntensity(
+            magnet, gyrotron, static_probe, spins, seq, SpinType::e, crystal);
+        const double spinning = dnpsoup::DnpRunner::calcIntensity(
+            magnet, gyrotron, mas_probe, spins, seq, SpinType::e, crystal);
+        EXPECT_GT(std::abs(still - eq), 1.0e-4 * std::abs(eq));
+        expectClose(still, spinning, "spinning vs static intensity");
+      }
+    }
+
     TEST(TestMas, BuildUpRejectsZeroSamplingStep){
       EXPECT_THROW(dnpsoup::DnpRunner::calcBuildUp(
             magnet, gyrotron, static_probe, isotropicElectron(), cw(1.0e6, 10),
