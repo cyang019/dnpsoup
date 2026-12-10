@@ -43,17 +43,23 @@ namespace {
     if(!std::isfinite(step)){
       throw runtime_error("FieldProfile range step exceeds floating-point limits.");
     }
+    if(begin + step <= begin || end - step >= end){
+      throw runtime_error("FieldProfile range step is too small to advance.");
+    }
+    // Points sit at begin + i * step, counted from (end - begin) / step, so
+    // an end that lies on the grid is always included: summing the steps
+    // instead let rounding push it just past the end and drop it.
+    constexpr double tolerance = 1.0e-9;  // of a step
+    const auto last = static_cast<std::uint64_t>(
+        std::floor((end - begin) / step + tolerance));
     vector<Hardware> values;
-    for(double value = begin; value < end + eps; ){
+    values.reserve(last + 1);
+    for(std::uint64_t i = 0; i <= last; ++i){
+      double value = begin + static_cast<double>(i) * step;
+      if(value > end || (i == last && std::abs(end - value) <= tolerance * step)){
+        value = end;
+      }
       values.emplace_back(value);
-      if(value >= end){
-        break;
-      }
-      const double next = value + step;
-      if(next <= value){
-        throw runtime_error("FieldProfile range step is too small to advance.");
-      }
-      value = next;
     }
     return values;
   }
