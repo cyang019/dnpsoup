@@ -22,7 +22,7 @@ engine, so neither needs a separate install.
 | If you want to… | Use |
 |---|---|
 | Build inputs with a form, run them and plot the result | [**dnpsoup-gui**](https://github.com/cyang019/dnpsoup-gui): desktop app for macOS and Windows ([download](https://github.com/cyang019/dnpsoup-gui/releases/latest)) |
-| Script inputs, run sweeps and analyze results in Python or Jupyter | [**dnpsoup-python**](https://github.com/cyang019/dnpsoup-python): `pip install dnpsoup` |
+| Script inputs, run sweeps and analyze results in Python or Jupyter | [**dnpsoup-python**](https://github.com/cyang019/dnpsoup-python): `pip install dnpsoup` ([PyPI](https://pypi.org/project/dnpsoup/)) |
 | Run the engine from the command line, on a cluster, or build it yourself | **this repository**: the C++ engine `dnpsoup_exec` |
 
 All three read and write the same JSON input files, described by the JSON Schema
